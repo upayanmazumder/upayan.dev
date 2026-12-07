@@ -1,7 +1,7 @@
 import type { StackGroup } from './types';
 
 /**
- * `icon` is a simple-icons export name; missing icons render a monogram.
+ * `icon` is a key in `brands` (a simple-icons export name or a custom key).
  * Items come from the languages, package manifests, and infrastructure files in my GitHub repositories.
  */
 export const stack: StackGroup[] = [
@@ -44,7 +44,7 @@ export const stack: StackGroup[] = [
       { name: 'Git', icon: 'siGit' },
       { name: 'Docker', icon: 'siDocker' },
       { name: 'Kubernetes', icon: 'siKubernetes' },
-      { name: 'KEDA' },
+      { name: 'KEDA', icon: 'keda' },
       { name: 'Argo CD', icon: 'siArgo' },
       { name: 'Traefik', icon: 'siTraefikproxy' },
       { name: 'Terraform', icon: 'siTerraform' },
@@ -59,10 +59,10 @@ export const stack: StackGroup[] = [
     items: [
       { name: 'Prometheus', icon: 'siPrometheus' },
       { name: 'Grafana', icon: 'siGrafana' },
-      { name: 'Loki' },
+      { name: 'Loki', icon: 'loki' },
       { name: 'OpenTelemetry', icon: 'siOpentelemetry' },
-      { name: 'SOPS' },
-      { name: 'Restic' },
+      { name: 'SOPS', icon: 'sops' },
+      { name: 'Restic', icon: 'restic' },
     ],
   },
 ];

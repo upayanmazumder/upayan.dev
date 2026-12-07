@@ -12,7 +12,9 @@ export function Contact() {
         <h2 id="contact-title" className="text-2xl font-semibold md:text-3xl">
           {contact.title}
         </h2>
-        <p className="mt-2 max-w-prose text-muted-foreground">{contact.lead}</p>
+        <p className="mt-2 max-w-prose text-muted-foreground">
+          {profile.openToWork ? contact.lead.open : contact.lead.closed}
+        </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <CopyEmailButton />
           <a

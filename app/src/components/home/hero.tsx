@@ -38,10 +38,12 @@ export function Hero() {
             className="size-14 rounded-full border border-line-strong bg-surface object-cover lg:hidden"
           />
           <span className="font-ui text-sm text-muted-foreground">{profile.role}</span>
-          <span className="inline-flex items-center gap-2 rounded-full border border-line-strong px-2.5 py-1 font-ui text-xs text-muted-foreground">
-            <span aria-hidden className="size-1.5 rounded-full bg-tint" />
-            {profile.status}
-          </span>
+          {profile.openToWork ? (
+            <span className="inline-flex items-center gap-2 rounded-full border border-line-strong px-2.5 py-1 font-ui text-xs text-muted-foreground">
+              <span aria-hidden className="size-1.5 rounded-full bg-tint" />
+              {profile.status}
+            </span>
+          ) : null}
         </div>
 
         <h1 className="mt-7 font-display text-[clamp(3rem,10vw,6.5rem)] leading-[0.95] font-semibold tracking-[-0.03em]">

@@ -17,17 +17,30 @@ interface BrandIconProps {
 
 /**
  * Monochrome brand glyph that inherits `currentColor`, switching to the brand colour while its
- * interactive container is hovered or focused (see `[data-brand]` in globals.css). Falls back to a
- * monogram.
+ * interactive container is hovered or focused (see `[data-brand]` in globals.css). Image brands stay
+ * grayscale until the same hover (`[data-mono]`). Falls back to a monogram.
  */
 export function BrandIcon({ icon, name, className, decorative = true }: BrandIconProps) {
   const brand = icon ? brands[icon] : undefined;
   if (!brand) return <Monogram name={name} className={className} />;
+  if ('src' in brand) {
+    return (
+      <Image
+        src={brand.src}
+        alt={decorative ? '' : name}
+        width={32}
+        height={32}
+        data-mono
+        aria-hidden={decorative || undefined}
+        className={cn('size-4 shrink-0 rounded-[25%] object-contain', className)}
+      />
+    );
+  }
   return (
     <svg
       data-brand
       style={{ '--brand': brand.color } as CSSProperties}
-      viewBox="0 0 24 24"
+      viewBox={brand.viewBox ?? '0 0 24 24'}
       fill="currentColor"
       className={cn('size-4 shrink-0', className)}
       role={decorative ? undefined : 'img'}

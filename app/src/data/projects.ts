@@ -143,13 +143,16 @@ export const projects: Project[] = [
     links: [],
   },
   {
-    slug: 'github-org-manager',
-    name: 'GitHub Org Manager',
-    org: 'CodeChef-VIT',
+    slug: 'gitorgasm',
+    name: 'Gitorgasm',
     summary:
-      'Internal tool that manages members and repositories for the chapter’s GitHub organization.',
-    tags: ['Internal tool'],
-    links: [],
+      'Scores the people, projects, and teams in a GitHub organization, and manages its members in bulk.',
+    icon: '/projects/gitorgasm.webp',
+    tags: ['Web app', 'GitHub App'],
+    links: [
+      { label: 'Visit', href: 'https://gitorgasm.upayan.dev' },
+      { label: 'Source', href: 'https://github.com/upayanmazumder/gitorgasm' },
+    ],
   },
   {
     slug: 'cookoff-10',
@@ -168,6 +171,7 @@ export const projects: Project[] = [
     name: 'Internal Portal',
     org: 'CodeChef-VIT',
     summary: 'The chapter’s internal portal for recruitment and events.',
+    icon: '/clubs/codechef-vit.png',
     tags: ['Internal tool'],
     links: [],
   },
@@ -176,6 +180,7 @@ export const projects: Project[] = [
     name: 'The Memory Book',
     org: 'GDG on Campus VIT',
     summary: 'A map where people pin and revisit their travel memories.',
+    icon: '/clubs/gdsc-vit.png',
     tags: ['Web app'],
     links: [],
   },
@@ -275,5 +280,6 @@ export const openSource: OpenSource[] = [
     name: 'Hacktoberfest 2025',
     summary: 'Super Contributor.',
     href: 'https://hacktoberfest.com',
+    icon: '/projects/hacktoberfest.webp',
   },
 ];

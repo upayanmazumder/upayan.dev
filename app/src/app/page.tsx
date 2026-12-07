@@ -19,8 +19,10 @@ const personJsonLd = {
   url: profile.site,
   image: `${profile.site}${profile.photo}`,
   email: `mailto:${profile.email}`,
-  jobTitle: work[0]?.roles[0]?.title,
-  worksFor: work[0] ? { '@type': 'Organization', name: work[0].name } : undefined,
+  jobTitle: profile.role,
+  worksFor: work
+    .filter(org => org.roles.some(role => role.end === null))
+    .map(org => ({ '@type': 'Organization', name: org.name })),
   description: profile.sentence,
   address: { '@type': 'PostalAddress', addressCountry: 'IN' },
   alumniOf: [

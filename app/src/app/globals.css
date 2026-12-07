@@ -101,10 +101,12 @@
   body {
     @apply bg-background font-sans text-foreground;
     text-rendering: optimizeLegibility;
+    /* The tile's viewBox pads every blob, so no blob meets a tile edge: wide screens show whole
+       shapes, and only the viewport edge can cut one. */
     background-image: url('/blobs.svg');
     background-repeat: repeat-y;
     background-position: top center;
-    background-size: 1440px auto;
+    background-size: 1560px auto;
   }
 
   h1,

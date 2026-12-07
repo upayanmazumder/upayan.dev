@@ -2,6 +2,15 @@ import type { Organization } from './types';
 
 export const work: Organization[] = [
   {
+    id: 'acevo',
+    name: 'ACEVO Global',
+    about: 'Digital compliance and HR software',
+    location: 'Remote · India',
+    logo: '/services/acevo.webp',
+    href: 'https://acevoglobal.com',
+    roles: [{ title: 'Full Stack Developer Intern', start: '2026-12', end: null }],
+  },
+  {
     id: '797th',
     name: '797th LLC',
     location: 'Remote',
@@ -86,7 +95,7 @@ export const communities: Organization[] = [
         points: [
           'Built DevSoc ’26 end to end: landing page, participant portal, and backend.',
           'Led frontend and backend for Clueminati ’26 and CookOff 11.',
-          'Built internal tools for recruitment and events, including a GitHub org manager.',
+          'Built internal tools for recruitment and events.',
         ],
       },
       {

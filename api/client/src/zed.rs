@@ -149,19 +149,22 @@ fn sample_inner(
     running: bool,
 ) -> Option<Observation> {
     // Zed's private database schema can change. A failed query means no activity.
-    // Select the latest workspace first, then check its exact path against the allowlist.
-    let (workspace, kind, path, saved_at): (String, String, Option<Vec<u8>>, i64) = connection
+    // Select the latest workspace, remote or not, then check its exact path against the
+    // allowlist: focus on a remote or private workspace must not report an older public one.
+    let (workspace, local, path, saved_at): (String, bool, Option<Vec<u8>>, i64) = connection
         .query_row(
             "WITH current_workspace AS (
-                 SELECT workspace_id, paths, timestamp FROM workspaces
-                 WHERE remote_connection_id IS NULL ORDER BY timestamp DESC LIMIT 1
+                 SELECT workspace_id, paths, remote_connection_id, timestamp FROM workspaces
+                 ORDER BY timestamp DESC LIMIT 1
              )
-             SELECT w.paths, i.kind, e.path, CAST(strftime('%s', w.timestamp) AS INTEGER)
+             SELECT w.paths, w.remote_connection_id IS NULL, e.path,
+                    CAST(strftime('%s', w.timestamp) AS INTEGER)
              FROM current_workspace w
              JOIN panes p ON p.workspace_id = w.workspace_id
              JOIN items i ON i.workspace_id = p.workspace_id AND i.pane_id = p.pane_id AND i.active = 1
              LEFT JOIN editors e ON e.workspace_id = i.workspace_id AND e.item_id = i.item_id
-             WHERE e.path IS NOT NULL OR i.kind = 'ProjectDiff'
+             -- Zed split the git diff view into staged and unstaged tabs after `ProjectDiff`.
+             WHERE e.path IS NOT NULL OR i.kind IN ('ProjectDiff', 'UnstagedDiff', 'StagedDiff')
              -- Focus can sit in a dock (terminal, agent), leaving no active pane; prefer the
              -- focused pane, then a real file over the diff view.
              ORDER BY p.active DESC, e.path IS NULL, p.pane_id LIMIT 1",
@@ -171,7 +174,7 @@ fn sample_inner(
         .ok()?;
     let saved_at = u64::try_from(saved_at).ok()?;
     // The database timestamp tracks workspace changes, not whether Zed remains open.
-    if !running || saved_at > now.saturating_add(30) {
+    if !running || !local || saved_at > now.saturating_add(30) {
         return None;
     }
     // An allowlisted directory covers itself and every workspace below it (component-wise).
@@ -183,8 +186,9 @@ fn sample_inner(
     }
     let workspace_name = safe_name(&workspace)?;
     let repo = detect_github_repo(Path::new(&workspace));
+    // Only a diff view reaches here without an editor path.
     let Some(path) = path else {
-        return (kind == "ProjectDiff").then(|| Observation {
+        return Some(Observation {
             workspace: workspace_name,
             file: REVIEWING_CHANGES.to_owned(),
             repo,
@@ -383,6 +387,42 @@ mod tests {
             .execute("INSERT INTO items VALUES (1, 1, 9, 1, 'ProjectDiff')", [])
             .unwrap();
         assert_eq!(test_sample(1000, "/work/site"), obs(REVIEWING_CHANGES));
+        // Newer Zed names the diff tabs by what they show.
+        for kind in ["UnstagedDiff", "StagedDiff"] {
+            connection
+                .execute(
+                    "UPDATE items SET kind = ?1 WHERE item_id = 9",
+                    params![kind],
+                )
+                .unwrap();
+            assert_eq!(test_sample(1000, "/work/site"), obs(REVIEWING_CHANGES));
+        }
+        // A remote workspace in focus hides the older local one, even when its path is allowlisted.
+        connection
+            .execute(
+                "INSERT INTO workspaces VALUES (3, '/work/site', datetime(1001, 'unixepoch'), 7)",
+                [],
+            )
+            .unwrap();
+        connection
+            .execute("INSERT INTO panes VALUES (3, 3, 1)", [])
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO items (workspace_id, pane_id, item_id, active) VALUES (3, 3, 3, 1)",
+                [],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO editors VALUES (3, 3, ?1)",
+                params![b"/work/site/src/lib.rs"],
+            )
+            .unwrap();
+        assert_eq!(test_sample(1002, "/work/site"), None);
+        connection
+            .execute("DELETE FROM workspaces WHERE workspace_id = 3", [])
+            .unwrap();
         connection
             .execute(
                 "INSERT INTO workspaces VALUES (2, '/work/private', datetime(1001, 'unixepoch'), NULL)",

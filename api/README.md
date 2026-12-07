@@ -89,7 +89,7 @@ To publish Zed activity, set `ZED_PUBLIC_WORKSPACES` in the client environment. 
 
 Choose only workspaces whose file names can appear on a public website. The client reads Zed's local SQLite database in read-only mode. It sends the workspace name, active file name, session seconds, and GitHub repository slug when available. It never sends full paths or file contents. It excludes hidden files. Keep the allowlist unset to keep file names private.
 
-The database format is private to Zed and can change. The client reports the last selected allowlisted workspace while the Zed process runs, even when the screen is locked or Zed is in the background. A workspace timestamp does not measure keyboard activity. When Zed closes, the client retains the last session with `is_active: false`. It also retains that session when the latest workspace is not allowed or lacks an active file. Remote workspaces are not supported.
+The database format is private to Zed and can change. The client reports the last selected allowlisted workspace while the Zed process runs, even when the screen is locked or Zed is in the background. A workspace timestamp does not measure keyboard activity. When Zed closes, the client retains the last session with `is_active: false`. It also retains that session when the latest workspace is remote, not allowed, or lacks an active file or git diff view. Remote workspaces are never reported.
 
 The timer measures the interval since its first observation of a session. A file or workspace change does not reset the interval. An observation gap over five minutes starts a new session. The client stores the observation in `~/.local/state/upayan-pc/zed.json` with restricted permissions.
 

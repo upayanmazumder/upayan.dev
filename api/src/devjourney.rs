@@ -134,3 +134,6 @@ pub fn valid_repo_part(value: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.')
 }
+
+#[cfg(test)]
+mod tests;

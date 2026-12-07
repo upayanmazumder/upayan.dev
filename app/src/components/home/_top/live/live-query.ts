@@ -6,7 +6,7 @@ import type { LiveResponse } from './types';
 
 export const LIVE_POLL_MS = 10_000;
 
-/** The `/api/live` snapshot. The preloader fetches it first, and the live tiles poll it after the reveal. */
+/** The `/api/live` snapshot. Shared by the presence line and the live tiles, so they cost one poll. */
 export const liveQuery = queryOptions({
   queryKey: ['live'],
   queryFn: async ({ signal }) => (await api.get<LiveResponse>('/live', { signal })).data,

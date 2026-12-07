@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: profile.sentence,
     start_url: '/',
     display: 'standalone',
-    background_color: '#0b0d0e',
-    theme_color: '#0b0d0e',
+    background_color: '#0a0a0a',
+    theme_color: '#0a0a0a',
     icons: [
       ...iconSizes.map(size => ({
         src: `/icons/icon-${size}x${size}.webp`,

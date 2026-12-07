@@ -12,7 +12,7 @@ This repository contains a Rust stats API and the Next.js portfolio website. The
 - `api/client/src/main.rs` reads Linux CPU, memory, root disk, and uptime data. It signs one report and exits. `api/src/pc.rs` verifies HMAC-SHA256, rejects stale or repeated timestamps, and holds only the latest report in memory.
 - `api/src/devjourney.rs` proxies a configured GitHub repository's contents. It returns the raw GitHub JSON shape used by the previous website.
 - `app/src/app/` holds the home page, `/projects/[slug]`, `/certificates`, `/devjourney/[[...path]]`, metadata routes, and `/api/live`. Server components fetch `API_URL` directly. The browser polls only same-origin `/api/live`.
-- `app/src/data/*.ts` holds all site copy and content. `app/src/components/shell/` holds the rails backdrop, `Section`, `Reveal`, and Lenis. GSAP comes only from `@/lib/gsap`. Vendored React Bits components live in `app/src/components/rb/`.
+- `app/src/data/*.ts` holds all site copy and content. `app/src/components/shell/section.tsx` holds the ruled `Section` every home section uses. Navigation is the ⌘K command palette plus a Resume link; there is no animation, smooth-scroll, or page-transition library.
 
 ## Key Directories
 
@@ -72,7 +72,7 @@ pnpm build
 - Use Rust 1.97 or later for both edition-2024 crates. Keep both Cargo lockfiles current. CI uses `cargo fmt`, tests, and Clippy with warnings denied.
 - Use Node 22 and pnpm 11.28.5 for `app/`. There is no root `package.json`. Check `app/package.json` for the current Next.js version.
 - `API_URL` (server only) is optional. `NEXT_PUBLIC_SITE_URL` defaults to `https://upayan.dev`. `SKIP_ENV_VALIDATION=true` is reserved for checks.
-- The React Compiler is on. Read zustand state with inline selectors, not `store.use.x()` helpers. Animate only transform, opacity, filter, and clip-path, and respect `prefers-reduced-motion`.
+- The React Compiler is on. Read zustand state with inline selectors, not `store.use.x()` helpers. Motion is interaction feedback only (hover/focus colour, disclosure, palette and lightbox enter); respect `prefers-reduced-motion`.
 - Keep `api/.env`, Spotify credentials, `SIGNING_KEY`, and GitHub tokens out of commits and browser bundles. Use `api/.env.example` for key names. Set `CORS_ORIGIN` only for direct browser requests.
 - Read `app/node_modules/next/dist/docs/` before changing Next.js behavior, as required by `app/AGENTS.md`.
 

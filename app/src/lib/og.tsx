@@ -3,12 +3,12 @@ import type { ReactNode } from 'react';
 export const ogSize = { width: 1200, height: 630 };
 
 const OG_COLORS = {
-  background: '#0b0d0e',
-  surface: '#121517',
+  background: '#0a0a0a',
+  surface: '#111111',
   line: 'rgba(255,255,255,0.08)',
-  foreground: '#eef0f1',
-  muted: '#9aa3a8',
-  teal: '#66ff99',
+  foreground: '#ededed',
+  muted: '#a1a1a1',
+  tint: '#a1c2df',
 } as const;
 
 /** Fetches a TTF from Google Fonts. Satori needs TTF/OTF; css2 serves TTF when no browser UA is sent. */
@@ -43,7 +43,7 @@ interface OgFrameProps {
   children?: ReactNode;
 }
 
-/** Shared dark card: rails, teal glow, eyebrow, title, description, domain footer. Font families come from `loadOgFonts`. */
+/** Shared dark card: rails, eyebrow, title, description, domain footer. Font families come from `loadOgFonts`. */
 export function OgFrame({ eyebrow, title, description, children }: OgFrameProps) {
   return (
     <div
@@ -57,13 +57,6 @@ export function OgFrame({ eyebrow, title, description, children }: OgFrameProps)
         fontFamily: 'Body',
       }}
     >
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: `radial-gradient(60% 70% at 85% 0%, rgba(95,212,180,0.22), transparent 70%)`,
-        }}
-      />
       <div
         style={{
           position: 'absolute',
@@ -91,7 +84,7 @@ export function OgFrame({ eyebrow, title, description, children }: OgFrameProps)
               fontSize: 22,
               letterSpacing: 4,
               textTransform: 'uppercase',
-              color: OG_COLORS.teal,
+              color: OG_COLORS.tint,
             }}
           >
             {eyebrow}

@@ -6,13 +6,8 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import './globals.css';
 
 import { SiteFooter } from '@/components/footer/site-footer';
-import { MotionProvider } from '@/components/motion';
-import { SiteNav } from '@/components/nav/site-nav';
+import { SiteHeader, SiteNav } from '@/components/nav';
 import { QueryProvider } from '@/components/providers';
-import { Backdrop } from '@/components/shell/backdrop';
-import { SmoothScroll } from '@/components/shell/smooth-scroll';
-import { StageSnap } from '@/components/shell/stage-snap';
-import { RoadmapTrail } from '@/components/shell/trail/roadmap-trail';
 import { Toaster } from '@/components/ui/sonner';
 import { profile } from '@/data/profile';
 import { env } from '@/env';
@@ -30,15 +25,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0b0d0e',
+  themeColor: '#0a0a0a',
   colorScheme: 'dark',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={cn('dark antialiased', fontVariables)}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      data-scroll-behavior="smooth"
+      className={cn('dark antialiased', fontVariables)}
+    >
       <head>
-        {/* Marks JS as available before paint so `.reveal` content and the preloader can take over. */}
+        {/* Marks JS as available before paint so collapsed lists can hide their extra rows. */}
         <script
           dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }}
         />
@@ -46,16 +46,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-dvh overflow-x-clip">
         <QueryProvider>
           <NuqsAdapter>
-            <MotionProvider>
-              <SmoothScroll>
-                <Backdrop />
-                <SiteNav />
-                <RoadmapTrail />
-                <StageSnap />
-                <main id="main">{children}</main>
-                <SiteFooter />
-              </SmoothScroll>
-            </MotionProvider>
+            <SiteHeader />
+            <SiteNav />
+            <main id="main">{children}</main>
+            <SiteFooter />
           </NuqsAdapter>
         </QueryProvider>
         <Toaster />

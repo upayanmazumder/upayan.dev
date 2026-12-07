@@ -9,15 +9,15 @@
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
-  --color-teal: var(--teal);
-  --color-teal-dim: var(--teal-dim);
+  --color-tint: var(--tint);
+  --color-status-idle: var(--status-idle);
+  --color-status-dnd: var(--status-dnd);
 
   --font-display: var(--font-montserrat-alternates);
-  --font-name: var(--font-bricolage);
+  --font-heading: var(--font-montserrat);
   --font-ui: var(--font-montserrat);
   --font-sans: var(--font-red-hat-display);
   --font-mono: var(--font-red-hat-mono);
-  --font-heading: var(--font-montserrat-alternates);
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -44,21 +44,21 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
 }
 
-/* Dark only. Teal token now carries #66ff99 green; accent token carries #66ccff blue. */
+/* Dark only. Near-monochrome: `--tint` is the single accent. */
 :root {
   color-scheme: dark;
 
-  --background: oklch(0.135 0.004 240);
-  --foreground: oklch(0.95 0.003 240);
-  --surface: oklch(0.165 0.005 240);
-  --surface-2: oklch(0.2 0.006 240);
-  --line: oklch(1 0 0 / 0.07);
-  --line-strong: oklch(1 0 0 / 0.14);
-  --teal: oklch(0.894 0.192 151.4);
-  --teal-dim: oklch(0.894 0.192 151.4 / 0.14);
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --surface: #111111;
+  --surface-2: #171717;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.14);
+  --tint: oklch(0.8 0.055 245);
+  --status-idle: oklch(0.8 0.08 80);
+  --status-dnd: oklch(0.7 0.1 25);
 
   --card: var(--surface);
   --card-foreground: var(--foreground);
@@ -69,21 +69,17 @@
   --secondary: var(--surface-2);
   --secondary-foreground: var(--foreground);
   --muted: var(--surface-2);
-  --muted-foreground: oklch(0.68 0.008 240);
-  --accent: oklch(0.804 0.119 232.7 / 0.14);
-  --accent-foreground: oklch(0.804 0.119 232.7);
-  --destructive: oklch(0.7 0.17 25);
+  --muted-foreground: #a1a1a1;
+  --accent: rgb(255 255 255 / 0.06);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.7 0.1 25);
   --border: var(--line-strong);
   --input: var(--line-strong);
-  --ring: var(--teal);
-  --radius: 0.625rem;
+  --ring: var(--tint);
+  --radius: 0.5rem;
 
   --column: 48rem;
   --gutter: 1.5rem;
-  /* How far a section column moves toward the trail to make room for its margin tile. */
-  --shift: clamp(0rem, (100vw - var(--column)) / 2 - 20rem, 7rem);
-  /* The UFO menu button peeks in from above the top-centre edge; its dome sits off-screen. */
-  --ufo-top: -0.5rem;
 }
 
 @layer base {
@@ -93,11 +89,22 @@
 
   html {
     background: var(--background);
+    scroll-padding-top: 4.5rem;
   }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   body {
     @apply bg-background font-sans text-foreground;
-    font-feature-settings: 'ss01', 'cv11';
     text-rendering: optimizeLegibility;
+    background-image: url('/blobs.svg');
+    background-repeat: repeat-y;
+    background-position: top center;
+    background-size: 1440px auto;
   }
 
   h1,
@@ -106,7 +113,7 @@
   h4,
   h5,
   h6 {
-    @apply font-display tracking-tight text-balance;
+    @apply font-heading tracking-tight text-balance;
   }
 
   code,
@@ -117,326 +124,55 @@
   }
 
   ::selection {
-    background: var(--teal);
+    background: var(--tint);
     color: var(--background);
   }
 
   :focus-visible {
-    outline: 2px solid var(--teal);
+    outline: 2px solid var(--tint);
     outline-offset: 3px;
   }
-
-  html.lenis,
-  html.lenis body {
-    height: auto;
-  }
-
-  .lenis.lenis-smooth {
-    scroll-behavior: auto !important;
-  }
-
-  .lenis.lenis-stopped {
-    overflow: clip;
-  }
 }
 
-@layer utilities {
-  .column {
-    width: 100%;
-    max-width: var(--column);
-    margin-inline: auto;
-    padding-inline: var(--gutter);
-  }
-
-  .label {
-    @apply font-ui text-[0.6875rem] font-medium tracking-[0.14em] text-muted-foreground uppercase;
-  }
-
-  .grain {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
-  }
-
-  /* Hide-until-animated. A head script adds .js; GSAP reveals set visibility. No-JS and reduced motion show content. */
-  .js .reveal {
-    visibility: hidden;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .js .reveal {
-      visibility: visible;
-    }
-  }
-
-  /* Hero intro: pure CSS on server-rendered markup, so it can start with the first paint. While
-     the UFO preloader plays, the animations wait paused (their delays do not count down either).
-     `.ufo-landed` arrives while the night sky is still lifting, so the intro plays as it shows. */
-  .intro-photo {
-    animation: intro-photo 0.9s var(--ease-out-expo) both;
-  }
-
-  .intro-char {
-    display: inline-block;
-    animation: intro-char 0.9s var(--ease-out-expo) both;
-    animation-delay: calc(0.08s + var(--c, 0) * 20ms);
-  }
-
-  .intro-item {
-    animation: intro-item 0.8s var(--ease-out-expo) both;
-    animation-delay: calc(0.35s + var(--i, 0) * 70ms);
-  }
-
-  .js:not(.ufo-landed) :is(.intro-photo, .intro-char, .intro-item) {
-    animation-play-state: paused;
-  }
-
-  /* The preloader plays on every full page load with JS, never with reduced motion. The saucer
-     stays hidden until `useArrival` arms it; `.ufo-landed` marks the reveal of the page. */
-  .preloader {
-    display: none;
-  }
-
-  .js .preloader {
-    display: block;
-  }
-
-  .js:not(.ufo-landed) [data-ufo-tab]:not([data-armed]) {
-    z-index: 90;
-    pointer-events: none;
-    opacity: 0;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .js .preloader {
-      display: none;
-    }
-
-    .js:not(.ufo-landed) [data-ufo-tab]:not([data-armed]) {
-      opacity: 1;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .intro-photo,
-    .intro-char,
-    .intro-item {
-      animation: none;
-    }
-  }
+@utility column {
+  width: 100%;
+  max-width: var(--column);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 
-@keyframes intro-photo {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
+@utility label {
+  @apply font-ui text-[0.6875rem] font-medium tracking-[0.14em] text-muted-foreground uppercase;
 }
 
-@keyframes intro-char {
-  from {
-    transform: translateY(100%);
-  }
+/* Brand colour on hover. Unlayered so it beats utilities: icons and logos stay gray until their
+   interactive container is hovered or focused. */
+[data-brand] {
+  transition: color 150ms ease;
 }
 
-@keyframes intro-item {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
+[data-mono] {
+  filter: grayscale(1);
+  opacity: 0.75;
+  transition:
+    filter 150ms ease,
+    opacity 150ms ease;
 }
 
-/* Uses `scale`, not `transform`, so GSAP can still lift the layer with a transform. */
-@keyframes preloader-stars {
-  from {
-    opacity: 0;
-    scale: 1.08;
-  }
-  to {
-    opacity: 0.7;
-  }
+:where(a, button, summary, [data-hover-scope]):is(:hover, :focus-visible, :has(:focus-visible))
+  [data-brand] {
+  color: var(--brand);
 }
 
-/* Space decorations: the trail probe, tile UFO and CTA hands. */
-@keyframes probe-bob {
-  50% {
-    transform: translateY(-1.5px) rotate(-4deg);
-  }
+:where(a, button, summary, [data-hover-scope]):is(:hover, :focus-visible, :has(:focus-visible))
+  [data-mono] {
+  filter: none;
+  opacity: 1;
 }
 
-@keyframes thrust {
-  50% {
-    transform: scaleX(0.55);
-  }
-}
-
-@keyframes ufo-wobble {
-  25% {
-    transform: translateX(-1.5px) rotate(-5deg);
-  }
-  75% {
-    transform: translateX(1.5px) rotate(5deg);
-  }
-}
-
-@keyframes hand-wave {
-  25% {
-    transform: rotate(-14deg);
-  }
-  75% {
-    transform: rotate(10deg);
-  }
-}
-
-@keyframes ufo-float {
-  50% {
-    transform: translateY(-3px) rotate(-2deg);
-  }
-}
-
-@keyframes stars-drift {
-  to {
-    transform: translate(420px, -420px);
-  }
-}
-
-@keyframes meteor {
-  0% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-  6% {
-    opacity: 1;
-  }
-  38% {
-    opacity: 0;
-    transform: translateX(110vw);
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(110vw);
-  }
-}
-
-@keyframes asteroid-drift {
-  50% {
-    transform: translate(18px, -14px) rotate(180deg);
-  }
-  100% {
-    transform: translate(0, 0) rotate(360deg);
-  }
-}
-
-@keyframes astronaut-float {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(-8deg);
-  }
-  50% {
-    transform: translate(10px, -16px) rotate(10deg);
-  }
-}
-
-@keyframes ufo-angry {
-  25% {
-    transform: translate(-1.5px, 0.5px) rotate(-3deg);
-  }
-  75% {
-    transform: translate(1.5px, -0.5px) rotate(3deg);
-  }
-}
-
-@keyframes holo-glint {
-  to {
-    transform: translateY(500%);
-  }
-}
-
-@keyframes holo-flicker {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  41% {
-    opacity: 0.82;
-  }
-  42% {
-    opacity: 1;
-  }
-  77% {
-    opacity: 0.9;
-  }
-  78% {
-    opacity: 1;
-  }
-}
-
-@keyframes alien-hop {
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-/* Menu crowd idle loops. Each loop rests most of its period, so the crowd moves only now and then. */
-@keyframes alien-idle-hop {
-  0%,
-  90%,
-  100% {
-    transform: translateY(0);
-  }
-  93% {
-    transform: translateY(-7px);
-  }
-  96% {
-    transform: translateY(0);
-  }
-  98% {
-    transform: translateY(-2px);
-  }
-}
-
-@keyframes alien-sway {
-  0%,
-  100% {
-    transform: rotate(-2deg);
-  }
-  50% {
-    transform: rotate(2deg);
-  }
-}
-
-@keyframes alien-blink {
-  0%,
-  94%,
-  100% {
-    transform: scaleY(1);
-  }
-  96% {
-    transform: scaleY(0.1);
-  }
-}
-
-@keyframes alien-wiggle {
-  0%,
-  70%,
-  100% {
-    transform: rotate(0);
-  }
-  76% {
-    transform: rotate(-9deg);
-  }
-  82% {
-    transform: rotate(7deg);
-  }
-  88% {
-    transform: rotate(-4deg);
-  }
-}
-
-@keyframes alien-wave {
-  0%,
-  100% {
-    transform: rotate(-14deg);
-  }
-  50% {
-    transform: rotate(22deg);
+@media (prefers-reduced-motion: reduce) {
+  [data-brand],
+  [data-mono] {
+    transition: none;
   }
 }

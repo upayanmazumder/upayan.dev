@@ -48,7 +48,7 @@ export function FileView({ file }: FileViewProps) {
           <EntryIcon entry={file} />
           <h1 className="truncate font-mono text-sm font-medium tracking-normal">{file.name}</h1>
           <span className="font-mono text-xs text-muted-foreground">{formatBytes(file.size)}</span>
-          {body.kind === 'text' ? <span className="label hidden sm:inline">{language}</span> : null}
+          {body.kind === 'text' ? <span className="hidden label sm:inline">{language}</span> : null}
         </div>
         <div className="flex items-center gap-2">
           {body.kind === 'text' || body.kind === 'markdown' ? (

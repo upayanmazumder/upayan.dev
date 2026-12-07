@@ -31,7 +31,7 @@ export function Breadcrumb({ path }: BreadcrumbProps) {
               ) : (
                 <Link
                   href={hrefFor(crumb.path)}
-                  className="truncate rounded text-muted-foreground transition-colors hover:text-teal focus-visible:text-teal"
+                  className="truncate rounded text-muted-foreground transition-colors hover:text-tint focus-visible:text-tint"
                 >
                   {crumb.label}
                 </Link>

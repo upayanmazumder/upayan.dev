@@ -1,22 +1,9 @@
-import {
-  Bricolage_Grotesque,
-  Montserrat,
-  Montserrat_Alternates,
-  Red_Hat_Display,
-  Red_Hat_Mono,
-} from 'next/font/google';
+import { Montserrat, Montserrat_Alternates, Red_Hat_Display, Red_Hat_Mono } from 'next/font/google';
 
-/** Hero name only: a tight, high-contrast grotesque that holds up at 90px+. */
-export const bricolage = Bricolage_Grotesque({
-  subsets: ['latin'],
-  weight: ['600', '700', '800'],
-  variable: '--font-bricolage',
-  display: 'swap',
-});
-
+/** Hero name and footer wordmark only. */
 export const montserratAlternates = Montserrat_Alternates({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['600', '700'],
   variable: '--font-montserrat-alternates',
   display: 'swap',
 });
@@ -40,7 +27,6 @@ export const redHatMono = Red_Hat_Mono({
 });
 
 export const fontVariables = [
-  bricolage.variable,
   montserratAlternates.variable,
   montserrat.variable,
   redHatDisplay.variable,

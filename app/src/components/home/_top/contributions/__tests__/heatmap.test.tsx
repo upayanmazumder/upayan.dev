@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Heatmap } from '../heatmap';
 
-vi.mock('@/lib/gsap', () => ({ useGSAP: () => {}, gsap: {} }));
 vi.mock('../use-fit-weeks', () => ({ WEEK_GAP: 3, useFitWeeks: () => ({ cell: 10, start: 0 }) }));
 
 const weeks = [

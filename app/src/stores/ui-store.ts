@@ -1,20 +1,17 @@
 import { create } from 'zustand';
 
-/** Which full-screen overlay is open. Only one can be open at a time. */
-export type Overlay = 'menu' | 'palette' | null;
-
 interface UiState {
-  overlay: Overlay;
-  open: (overlay: Exclude<Overlay, null>) => void;
-  /** Opens the overlay, or closes it if it is already open. */
-  toggle: (overlay: Exclude<Overlay, null>) => void;
-  close: () => void;
+  paletteOpen: boolean;
+  openPalette: () => void;
+  closePalette: () => void;
+  /** Opens the palette, or closes it if it is already open. */
+  togglePalette: () => void;
 }
 
-/** Read with an inline selector, e.g. `useUiStore(state => state.overlay)`. */
+/** Read with an inline selector, e.g. `useUiStore(state => state.paletteOpen)`. */
 export const useUiStore = create<UiState>()(set => ({
-  overlay: null,
-  open: overlay => set({ overlay }),
-  toggle: overlay => set(state => ({ overlay: state.overlay === overlay ? null : overlay })),
-  close: () => set({ overlay: null }),
+  paletteOpen: false,
+  openPalette: () => set({ paletteOpen: true }),
+  closePalette: () => set({ paletteOpen: false }),
+  togglePalette: () => set(state => ({ paletteOpen: !state.paletteOpen })),
 }));

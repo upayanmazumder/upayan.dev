@@ -1,16 +1,20 @@
-import { ExpandableGrid } from '@/components/projects/expandable-grid';
-import { ProjectCard } from '@/components/projects/project-card';
-import { Section, type SectionAside } from '@/components/shell/section';
+import { ExpandableList } from '@/components/projects/expandable-list';
+import { ProjectRow } from '@/components/projects/project-row';
+import { Section } from '@/components/shell/section';
 import { projects } from '@/data/projects';
 
-export function MoreProjects({ aside }: { aside?: SectionAside }) {
+export function MoreProjects() {
   return (
-    <Section id="more" index="05" title="More builds" aside={aside}>
-      <ExpandableGrid
+    <Section
+      id="more"
+      title="More builds"
+      lead="Smaller products, event platforms, and internal tools."
+    >
+      <ExpandableList
         initial={6}
         items={projects.map(project => ({
           id: project.slug,
-          node: <ProjectCard project={project} />,
+          node: <ProjectRow project={project} />,
         }))}
       />
     </Section>

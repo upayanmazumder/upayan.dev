@@ -1,12 +1,12 @@
-import type { Social } from './types';
+import type { Metric, Social } from './types';
 
 export const profile = {
   name: 'Upayan Mazumder',
   firstName: 'Upayan',
   role: 'Full-stack & platform engineer',
   sentence: 'I build web products and the infrastructure that runs them.',
-  currently: ['Junior Software Engineer at 797th LLC'],
-  status: 'Open to internships',
+  currently: ['Junior Software Engineer at 797th LLC', 'Infrastructure lead for VCAP at VIT'],
+  status: 'Open to full-time & internships',
   location: 'India',
   timeZone: 'Asia/Kolkata',
   email: 'mail@upayan.dev',
@@ -19,12 +19,18 @@ export const profile = {
   githubUser: 'upayanmazumder',
   githubSponsors: 'https://github.com/sponsors/upayanmazumder',
   about: [
-    'I study Computer Science (Data Science) at VIT Vellore and Data Science at IIT Madras.',
-    'I like owning things end to end: the interface people see, the service behind it, and the servers it runs on.',
-    'My work runs where people depend on it. Papers serves exam papers to 134K+ students. FFCS-inator plans timetables for 30K+.',
-    'Right now I work as a junior software engineer at 797th LLC and lead the infrastructure for VCAP at VIT.',
+    'Studying Computer Science (Data Science) at VIT Vellore and Data Science at IIT Madras.',
+    'I own products end to end: the interface, the services behind it, and the servers they run on.',
+    'Lead infrastructure for VCAP at VIT; kept Papers fast for 134K+ students through exam-season spikes.',
   ],
 } as const;
+
+/** Headline numbers shown in the metrics strip under the hero. */
+export const heroMetrics: Metric[] = [
+  { value: 134, suffix: 'K+', label: 'students served by Papers' },
+  { value: 3.3, suffix: 'M+', label: 'Papers page views' },
+  { value: 30, suffix: 'K+', label: 'students use FFCS-inator' },
+];
 
 /** Shown as prominent buttons in the hero. */
 export const primarySocials: Social[] = [
@@ -44,7 +50,7 @@ export const primarySocials: Social[] = [
   },
 ];
 
-/** Shown in the "Elsewhere" row, the nav panel, and the command palette. */
+/** Shown in the contact block and the command palette. */
 export const otherSocials: Social[] = [
   {
     id: 'leetcode',

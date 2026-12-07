@@ -47,12 +47,12 @@ function buildComponents(path: string, downloadUrl: string | null): Components {
     h3: ({ children }) => <h3 className="mt-8 mb-3 text-xl font-semibold">{children}</h3>,
     h4: ({ children }) => <h4 className="mt-6 mb-2 text-lg font-semibold">{children}</h4>,
     h5: ({ children }) => <h5 className="mt-6 mb-2 font-semibold">{children}</h5>,
-    h6: ({ children }) => <h6 className="label mt-6 mb-2">{children}</h6>,
+    h6: ({ children }) => <h6 className="mt-6 mb-2 label">{children}</h6>,
     p: ({ children }) => <p className="my-4 leading-7 text-foreground/85">{children}</p>,
     a: ({ href = '', children }) => {
       const link = resolveLink(href, path);
       const className =
-        'text-teal underline decoration-teal/40 underline-offset-4 transition-colors hover:decoration-teal';
+        'text-tint underline decoration-tint/40 underline-offset-4 transition-colors hover:decoration-tint';
       return link.external ? (
         <a href={link.href} target="_blank" rel="noreferrer" className={className}>
           {children}
@@ -79,7 +79,7 @@ function buildComponents(path: string, downloadUrl: string | null): Components {
       );
     },
     ul: ({ children }) => (
-      <ul className="my-4 list-disc space-y-1.5 pl-6 marker:text-teal/70">{children}</ul>
+      <ul className="my-4 list-disc space-y-1.5 pl-6 marker:text-tint/70">{children}</ul>
     ),
     ol: ({ children }) => (
       <ol className="my-4 list-decimal space-y-1.5 pl-6 marker:font-mono marker:text-muted-foreground">
@@ -88,7 +88,7 @@ function buildComponents(path: string, downloadUrl: string | null): Components {
     ),
     li: ({ children }) => <li className="leading-7 text-foreground/85">{children}</li>,
     blockquote: ({ children }) => (
-      <blockquote className="my-6 border-l-2 border-teal/60 pl-4 text-muted-foreground">
+      <blockquote className="my-6 border-l-2 border-tint/60 pl-4 text-muted-foreground">
         {children}
       </blockquote>
     ),

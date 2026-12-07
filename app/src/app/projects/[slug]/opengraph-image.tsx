@@ -45,7 +45,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
                 }}
               >
                 {metric.value}
-                <span style={{ color: OG_COLORS.teal }}>{metric.suffix ?? ''}</span>
+                <span style={{ color: OG_COLORS.tint }}>{metric.suffix ?? ''}</span>
               </span>
               <span style={{ fontSize: 22, color: OG_COLORS.muted }}>{metric.label}</span>
             </div>

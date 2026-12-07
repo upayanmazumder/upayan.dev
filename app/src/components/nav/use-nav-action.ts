@@ -1,9 +1,7 @@
 'use client';
 
-import type { MouseEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
-import { useLenis } from '@/components/shell/smooth-scroll';
 import { useUiStore } from '@/stores/ui-store';
 
 type LinkKind = 'external' | 'scheme' | 'anchor' | 'route';
@@ -15,27 +13,21 @@ export function linkKind(href: string): LinkKind {
   return 'route';
 }
 
-/** Navigation for the menu and palette: closes the overlay, then routes, scrolls, or opens a new tab. */
+/** CSS supplies the smoothness (reduced-motion aware) and the sticky-header offset. */
+function scrollTo(href: string) {
+  const hash = href.slice(1);
+  if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  else window.scrollTo({ top: 0 });
+}
+
+/** Navigation for the palette: closes it, then routes, scrolls, or opens a new tab. */
 export function useNavAction() {
   const router = useRouter();
   const pathname = usePathname();
-  const lenis = useLenis();
-  const close = useUiStore(state => state.close);
-
-  const scrollTo = (href: string) => {
-    const hash = href.slice(1);
-    if (lenis) {
-      lenis.scrollTo(hash || 0, { offset: -24 });
-      return;
-    }
-    if (hash) document.querySelector(hash)?.scrollIntoView();
-    else window.scrollTo({ top: 0 });
-  };
-
-  const onHome = pathname === '/';
+  const closePalette = useUiStore(state => state.closePalette);
 
   const go = (href: string) => {
-    close();
+    closePalette();
     switch (linkKind(href)) {
       case 'external':
         window.open(href, '_blank', 'noopener,noreferrer');
@@ -44,8 +36,9 @@ export function useNavAction() {
         window.location.assign(href);
         return;
       case 'anchor':
-        // Two frames let the overlay cleanup restart Lenis and unlock scrolling first.
-        if (onHome) requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(href)));
+        // Two frames let the overlay cleanup unlock scrolling first.
+        if (pathname === '/')
+          requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(href)));
         else router.push(href);
         return;
       default:
@@ -53,16 +46,5 @@ export function useNavAction() {
     }
   };
 
-  /** For real `<a>` elements: lets the browser or Next handle routes, and smooth-scrolls same-page anchors. */
-  const onLinkClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-    if (onHome && linkKind(href) === 'anchor') {
-      event.preventDefault();
-      go(href);
-      return;
-    }
-    close();
-  };
-
-  return { go, onLinkClick };
+  return { go };
 }

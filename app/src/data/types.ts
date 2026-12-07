@@ -17,7 +17,7 @@ export interface Social {
 }
 
 export interface Metric {
-  /** Numeric part, animated with CountUp. */
+  /** Numeric part, printed with en-US digit grouping. */
   value: number;
   /** Appended after the number, e.g. "K+" or "M+". */
   suffix?: string;
@@ -34,7 +34,7 @@ export interface FeaturedProject {
   org?: string;
   metrics: Metric[];
   stack: string[];
-  /** Cover image under /public. */
+  /** Logo image under /public. */
   image: string;
   links: LinkItem[];
   caseStudy: {

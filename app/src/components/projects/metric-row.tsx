@@ -1,38 +1,38 @@
-import CountUp from '@/components/rb/CountUp';
 import type { Metric } from '@/data/types';
 import { cn } from '@/lib/utils';
 
-interface MetricRowProps {
-  metrics: Metric[];
-  className?: string;
-  size?: 'md' | 'lg';
+/** A metric's number with en-US grouping and its tinted suffix. */
+export function MetricValue({ metric }: { metric: Metric }) {
+  return (
+    <>
+      {metric.value.toLocaleString('en-US')}
+      {metric.suffix ? <span className="text-tint">{metric.suffix}</span> : null}
+    </>
+  );
 }
 
-/** Big mono numbers that count up when visible. Renders nothing without metrics. */
-export function MetricRow({ metrics, className, size = 'md' }: MetricRowProps) {
+/** Mono numbers with labels. Renders nothing without metrics. */
+export function MetricRow({ metrics, size }: { metrics: Metric[]; size: 'sm' | 'lg' }) {
   if (metrics.length === 0) return null;
   return (
-    <dl className={cn('flex flex-wrap gap-x-10 gap-y-4', className)}>
+    <dl
+      className={
+        size === 'sm' ? 'flex flex-col gap-3 sm:items-end' : 'flex flex-wrap gap-x-12 gap-y-6'
+      }
+    >
       {metrics.map(metric => (
-        <div key={metric.label} className="flex flex-col gap-1">
-          <dt className="sr-only">{metric.label}</dt>
+        <div
+          key={metric.label}
+          className={cn('flex flex-col gap-1', size === 'sm' && 'sm:items-end')}
+        >
+          <dt className="order-2 text-xs text-muted-foreground">{metric.label}</dt>
           <dd
             className={cn(
-              'font-mono leading-none font-medium tracking-tight text-foreground tabular-nums',
-              size === 'lg' ? 'text-4xl md:text-5xl' : 'text-3xl md:text-4xl'
+              'order-1 font-mono text-foreground tabular-nums',
+              size === 'sm' ? 'text-xl' : 'text-4xl'
             )}
           >
-            <span className="sr-only">
-              {metric.value}
-              {metric.suffix}
-            </span>
-            <span aria-hidden>
-              <CountUp to={metric.value} duration={1} />
-              {metric.suffix ? <span className="text-teal">{metric.suffix}</span> : null}
-            </span>
-          </dd>
-          <dd aria-hidden className="max-w-44 text-xs text-muted-foreground">
-            {metric.label}
+            <MetricValue metric={metric} />
           </dd>
         </div>
       ))}

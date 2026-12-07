@@ -3,65 +3,40 @@ import Link from 'next/link';
 import { profile } from '@/data/profile';
 import { navItems } from '@/data/site';
 
-import { CopyEmailButton } from './copy-email-button';
+import { Contact } from './contact';
 import { fetchLatestTag } from './fetch-latest-tag';
 import { FooterClock } from './footer-clock';
 import { Wordmark } from './wordmark';
 
 const sha = process.env.VERCEL_GIT_COMMIT_SHA;
-const linkClass =
-  'transition-colors hover:text-teal focus-visible:text-teal focus-visible:outline-none';
+const linkClass = 'transition-colors hover:text-foreground focus-visible:text-foreground';
 
 export async function SiteFooter() {
   const latestTag = await fetchLatestTag();
   return (
-    <footer className="relative mt-16">
-      <div aria-hidden className="h-px w-full bg-line" />
-      <div className="column flex flex-col gap-10 pt-14 pb-8">
-        <div className="grid gap-8 sm:grid-cols-2">
-          <nav aria-label="Sitemap">
-            <p className="label mb-3">Pages</p>
-            <ul className="grid grid-cols-2 gap-x-6 gap-y-2 font-ui text-sm text-muted-foreground">
-              {navItems.map(item => (
-                <li key={item.href}>
-                  <Link href={item.href} className={linkClass}>
-                    {item.label}
-                  </Link>
+    <>
+      <Contact />
+      <footer className="border-t border-line">
+        <div className="column flex flex-col gap-8 pb-8 md:border-x md:border-line">
+          <Wordmark />
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 font-mono text-xs text-muted-foreground">
+            <span>© 2026 {profile.name}</span>
+            <nav aria-label="Sitemap">
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {navItems.map(item => (
+                  <li key={item.href}>
+                    <Link href={item.href} className={linkClass}>
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <a href={profile.repo} target="_blank" rel="noreferrer" className={linkClass}>
+                    Source ↗
+                  </a>
                 </li>
-              ))}
-              <li>
-                <a href={profile.repo} target="_blank" rel="noreferrer" className={linkClass}>
-                  Source ↗
-                </a>
-              </li>
-            </ul>
-          </nav>
-
-          <div className="flex flex-col items-start gap-3 sm:items-end">
-            <p className="label">Contact</p>
-            <CopyEmailButton />
-            <a
-              href={profile.phoneHref}
-              className={`font-mono text-xs text-muted-foreground ${linkClass}`}
-            >
-              {profile.phone}
-            </a>
-            <FooterClock />
-            <span className="flex items-center gap-2 font-ui text-xs text-muted-foreground">
-              <span aria-hidden className="relative flex size-2">
-                <span className="absolute inset-0 animate-ping rounded-full bg-teal/60 motion-reduce:animate-none" />
-                <span className="relative size-2 rounded-full bg-teal" />
-              </span>
-              {profile.status}
-            </span>
-          </div>
-        </div>
-
-        <Wordmark />
-
-        <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-muted-foreground">
-          <span>© 2026 {profile.name}</span>
-          <span className="flex items-center gap-3">
+              </ul>
+            </nav>
             {latestTag ? (
               <a
                 href={`${profile.repo}/releases/tag/${encodeURIComponent(latestTag)}`}
@@ -84,9 +59,10 @@ export async function SiteFooter() {
                 {sha.slice(0, 7)}
               </a>
             ) : null}
-          </span>
+            <FooterClock />
+          </div>
         </div>
-      </div>
-    </footer>
+      </footer>
+    </>
   );
 }

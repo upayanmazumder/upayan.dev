@@ -1,124 +1,78 @@
-import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import { ArrowUpRight } from 'lucide-react';
 
 import { BrandIcon } from '@/components/ui/brand-icon';
+import { buttonVariants } from '@/components/ui/button';
 import { primarySocials, profile } from '@/data/profile';
-import { cn } from '@/lib/utils';
 
-import { Currently } from './_top/hero/currently';
-import { Decrypt } from './_top/hero/decrypt';
-import { HeroBackdrop } from './_top/hero/hero-backdrop';
 import { HeroMeta } from './_top/hero/hero-meta';
-import { MagneticLink } from './_top/hero/magnetic-link';
-import { PortraitRing } from './_top/hero/portrait-ring';
-import { ScrollCue } from './_top/hero/scroll-cue';
+import { PresenceLine } from './_top/live/presence-line';
 
-/** Characters of one name line, each delayed by its position across the whole name. */
-function NameLine({
-  text,
-  offset,
-  className,
-}: {
-  text: string;
-  offset: number;
-  className?: string;
-}) {
-  return (
-    <span aria-hidden className={cn('-mb-[0.1em] block overflow-hidden pb-[0.1em]', className)}>
-      {[...text].map((char, i) => (
-        <span key={i} className="intro-char" style={{ '--c': offset + i } as CSSProperties}>
-          {char}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-const step = (i: number) => ({ '--i': i }) as CSSProperties;
-
-/**
- * Full-height intro inside the rails: photo, name, one sentence, contact, and primary socials.
- * The intro animation is pure CSS on server-rendered markup, so the hero paints with the first
- * HTML instead of waiting for hydration or web fonts.
- */
+/** Brand intro on the blobs: photo, name, pitch, contact, and primary socials. */
 export function Hero() {
   const [first = '', ...rest] = profile.name.split(' ');
   const last = rest.join(' ');
 
   return (
-    <section id="hero" aria-label="Intro" className="relative isolate flex min-h-svh flex-col">
-      <HeroBackdrop />
-      {/* The tall bottom pad from `lg` is the resting rocket's room between the socials and the scroll cue. */}
-      <div className="column flex flex-1 flex-col justify-center gap-6 pt-24 pb-28 sm:gap-7 md:pt-28 md:pb-36 lg:pb-44">
-        <div className="flex items-center gap-5">
-          <div className="intro-photo relative size-20 shrink-0 overflow-hidden rounded-2xl p-px md:size-24">
-            <PortraitRing />
-            <span aria-hidden className="absolute inset-0 rounded-2xl border border-line-strong" />
-            <Image
-              src={profile.photo}
-              alt={`Portrait of ${profile.name}`}
-              width={192}
-              height={192}
-              preload
-              className="relative size-full rounded-[calc(var(--radius-2xl)-1px)] bg-surface object-cover"
-            />
-          </div>
-          <span className="intro-item label" style={step(0)}>
-            {profile.role}
-          </span>
-        </div>
-
-        <h1 className="font-name text-[clamp(2.75rem,10vw,5.25rem)] leading-[0.88] font-extrabold tracking-[-0.04em]">
-          <span className="sr-only">{profile.name}</span>
-          <NameLine text={first} offset={0} />
-          <NameLine text={last} offset={first.length} className="text-muted-foreground" />
-        </h1>
-
-        <div className="intro-item flex flex-col gap-4" style={step(1)}>
-          <p className="max-w-xl text-xl leading-snug text-foreground/90 md:text-2xl">
-            <Decrypt text={profile.sentence} />
-          </p>
-          <Currently items={profile.currently} />
-        </div>
-
-        <div className="intro-item" style={step(2)}>
-          <HeroMeta />
-        </div>
-
-        <div
-          className="intro-item grid gap-3 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap"
-          style={step(3)}
-        >
-          {primarySocials.map(social => (
-            <MagneticLink
-              key={social.id}
-              href={social.href}
-              aria-label={`${social.label} ${social.handle ?? ''}`.trim()}
-              className="group items-center gap-3 rounded-xl border border-line-strong bg-surface/80 py-3 pr-4 pl-3.5 backdrop-blur-sm transition-colors hover:border-teal/40 hover:bg-surface-2 focus-visible:border-teal/40 max-sm:w-full"
-            >
-              <BrandIcon
-                icon={social.icon}
-                name={social.label}
-                className="size-5 text-foreground"
-              />
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="font-ui text-sm font-semibold">{social.label}</span>
-                {social.handle ? (
-                  <span className="truncate font-mono text-xs text-muted-foreground">
-                    {social.handle}
-                  </span>
-                ) : null}
-              </span>
-              <ArrowUpRight
-                aria-hidden
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-teal group-focus-visible:text-teal max-sm:ml-auto"
-              />
-            </MagneticLink>
-          ))}
-        </div>
+    <section aria-label="Intro" className="column pt-14 pb-10 md:pt-24 md:pb-14">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Image
+          src={profile.photo}
+          alt={`Portrait of ${profile.name}`}
+          width={112}
+          height={112}
+          preload
+          className="size-14 rounded-full border border-line-strong bg-surface object-cover"
+        />
+        <span className="font-ui text-sm text-muted-foreground">{profile.role}</span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-line-strong px-2.5 py-1 font-ui text-xs text-muted-foreground">
+          <span aria-hidden className="size-1.5 rounded-full bg-tint" />
+          {profile.status}
+        </span>
       </div>
-      <ScrollCue />
+
+      <h1 className="mt-7 font-display text-[clamp(3rem,10vw,5.5rem)] leading-[0.95] font-semibold tracking-[-0.03em]">
+        <span className="block">{first}</span>
+        <span className="block text-muted-foreground">{last}</span>
+      </h1>
+
+      <p className="mt-6 max-w-2xl text-xl leading-snug text-foreground/90 md:text-2xl">
+        {profile.sentence}
+      </p>
+      <p className="mt-3 text-muted-foreground">{profile.currently.join(' · ')}</p>
+
+      <HeroMeta className="mt-5" />
+
+      <div className="mt-7 flex flex-wrap gap-2">
+        <a
+          href={profile.resume}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ size: 'lg' })}
+        >
+          Resume
+          <ArrowUpRight aria-hidden />
+        </a>
+        {primarySocials.map(social => (
+          <a
+            key={social.id}
+            href={social.href}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`${social.label} ${social.handle ?? ''}`.trim()}
+            className={buttonVariants({ variant: 'outline', size: 'lg' })}
+          >
+            <BrandIcon
+              icon={social.icon}
+              name={social.label}
+              className="size-4 text-muted-foreground"
+            />
+            {social.label}
+          </a>
+        ))}
+      </div>
+
+      <PresenceLine className="mt-6" />
     </section>
   );
 }

@@ -2,24 +2,24 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { useUiStore } from '../ui-store';
 
-describe('useUiStore overlays', () => {
+describe('useUiStore palette', () => {
   beforeEach(() => {
-    useUiStore.setState({ overlay: null });
+    useUiStore.setState({ paletteOpen: false });
   });
 
-  it('opening the palette replaces an open menu', () => {
-    useUiStore.getState().open('menu');
-    useUiStore.getState().open('palette');
-    expect(useUiStore.getState().overlay).toBe('palette');
+  it('togglePalette twice ends closed', () => {
+    const { togglePalette } = useUiStore.getState();
+    togglePalette();
+    togglePalette();
+    expect(useUiStore.getState().paletteOpen).toBe(false);
   });
 
-  it('toggle closes the same overlay but switches from a different one', () => {
-    const { toggle } = useUiStore.getState();
-    toggle('menu');
-    toggle('menu');
-    expect(useUiStore.getState().overlay).toBeNull();
-    toggle('menu');
-    toggle('palette');
-    expect(useUiStore.getState().overlay).toBe('palette');
+  it('openPalette is idempotent and closePalette closes', () => {
+    const { openPalette, closePalette } = useUiStore.getState();
+    openPalette();
+    openPalette();
+    expect(useUiStore.getState().paletteOpen).toBe(true);
+    closePalette();
+    expect(useUiStore.getState().paletteOpen).toBe(false);
   });
 });

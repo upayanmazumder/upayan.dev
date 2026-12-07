@@ -1,13 +1,12 @@
-import { LiveSlot } from '@/components/home/_top/live/live-slot';
 import { About } from '@/components/home/about';
 import { Communities } from '@/components/home/communities';
-import { Elsewhere } from '@/components/home/elsewhere';
 import { FeaturedProjects } from '@/components/home/featured-projects';
-import { GitHubTile } from '@/components/home/github-tile';
 import { Hero } from '@/components/home/hero';
+import { MetricsStrip } from '@/components/home/metrics-strip';
+import { MorePages } from '@/components/home/more-pages';
 import { MoreProjects } from '@/components/home/more-projects';
+import { Now } from '@/components/home/now';
 import { OpenSource } from '@/components/home/open-source';
-import { SponsorsTile } from '@/components/home/sponsors-tile';
 import { Stack } from '@/components/home/stack';
 import { Work } from '@/components/home/work';
 import { communities, work } from '@/data/experience';
@@ -41,15 +40,16 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd).replace(/</g, '\\u003c') }}
       />
       <Hero />
-      {/* Each aside fills the margin opposite the roadmap trail beside its section. */}
-      <About aside={<LiveSlot tile="spotify" />} />
-      <Stack aside={<LiveSlot tile="machine" />} />
+      <MetricsStrip />
+      <About />
       <FeaturedProjects />
-      <OpenSource aside={<GitHubTile />} />
-      <MoreProjects aside={<LiveSlot tile="discord" />} />
-      <Work aside={<SponsorsTile />} />
-      <Communities aside={<LiveSlot tile="zed" />} />
-      <Elsewhere />
+      <Work />
+      <OpenSource />
+      <MoreProjects />
+      <Communities />
+      <Stack />
+      <MorePages />
+      <Now />
     </>
   );
 }

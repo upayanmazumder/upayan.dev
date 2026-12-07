@@ -1,11 +1,12 @@
+import type { CSSProperties } from 'react';
 import Image from 'next/image';
 
 import { cn } from '@/lib/utils';
 
-import { brandPaths } from './brand-paths';
+import { brands } from './brand-paths';
 
 interface BrandIconProps {
-  /** Key in `brandPaths`: a simple-icons export name ("siGithub") or a custom key ("linkedin"). */
+  /** Key in `brands`: a simple-icons export name ("siGithub") or a custom key ("linkedin"). */
   icon?: string;
   /** Used for the monogram fallback and the accessible label. */
   name: string;
@@ -14,12 +15,18 @@ interface BrandIconProps {
   decorative?: boolean;
 }
 
-/** Monochrome brand glyph that inherits `currentColor`. Falls back to a monogram. */
+/**
+ * Monochrome brand glyph that inherits `currentColor`, switching to the brand colour while its
+ * interactive container is hovered or focused (see `[data-brand]` in globals.css). Falls back to a
+ * monogram.
+ */
 export function BrandIcon({ icon, name, className, decorative = true }: BrandIconProps) {
-  const path = icon ? brandPaths[icon] : undefined;
-  if (!path) return <Monogram name={name} className={className} />;
+  const brand = icon ? brands[icon] : undefined;
+  if (!brand) return <Monogram name={name} className={className} />;
   return (
     <svg
+      data-brand
+      style={{ '--brand': brand.color } as CSSProperties}
       viewBox="0 0 24 24"
       fill="currentColor"
       className={cn('size-4 shrink-0', className)}
@@ -27,7 +34,7 @@ export function BrandIcon({ icon, name, className, decorative = true }: BrandIco
       aria-hidden={decorative || undefined}
       aria-label={decorative ? undefined : name}
     >
-      <path d={path} />
+      <path d={brand.path} />
     </svg>
   );
 }
@@ -60,10 +67,12 @@ interface LogoProps {
   src?: string;
   className?: string;
   size?: number;
+  /** Grayscale until the surrounding interactive container is hovered or focused. */
+  mono?: boolean;
 }
 
 /** Organization or project logo image; monogram when no file exists yet. */
-export function Logo({ name, src, className, size = 40 }: LogoProps) {
+export function Logo({ name, src, className, size = 40, mono = true }: LogoProps) {
   if (!src) {
     return <Monogram name={name} className={cn('text-[0.8rem]', className)} />;
   }
@@ -73,6 +82,7 @@ export function Logo({ name, src, className, size = 40 }: LogoProps) {
       alt=""
       width={size}
       height={size}
+      data-mono={mono ? '' : undefined}
       className={cn('shrink-0 rounded-[25%] border border-line object-cover', className)}
     />
   );

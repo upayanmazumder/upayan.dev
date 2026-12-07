@@ -23,6 +23,20 @@ cargo run
 
 Check `http://127.0.0.1:8080/health` and `http://127.0.0.1:8080/api/stats`. Keep `.env` private. Bind to loopback by default. Use a TLS reverse proxy for public access. Set `BIND_HOST=0.0.0.0` only when the deployment needs it. Set `CORS_ORIGIN` to the exact website origin for direct browser requests. Server-side website requests do not need CORS.
 
+### Multiple API replicas
+
+Set the same private `REDIS_URL` and `REDIS_NAMESPACE` on every replica. `REDIS_NAMESPACE` defaults to `upayan-v6`; use a distinct namespace for development and tests. Once the coordinator is configured, failures never fall back to per-process state.
+
+- Provider response caches and their refresh leases are shared, so adding API replicas does not multiply Spotify, Discord, or contribution refreshes. OAuth access tokens remain private to each API process.
+- Latest PC reports and replay watermarks are written atomically and retained for 7 days in the coordinator. Reports received by one pod are visible on every pod, including after API restarts. The report signing contract is unchanged.
+- DevJourney cache entries, upstream budgets, cooldowns, and fetch leases are shared across replicas, with the same cache size limits. Uncached reads fail closed when the coordinator is unavailable.
+- `GET /health` checks only the process. `GET /ready` also checks the configured coordinator and returns 503 when it is unavailable; use readiness, not liveness, to remove disconnected pods from service.
+- `GET /internal/admit` is the internal Traefik ForwardAuth target. It spends one token from a shared global bucket (5 requests/second, burst 20), returning 204 when admitted, 429 with `Retry-After` when limited, and 503 on coordinator errors. Do not expose `/internal` through public ingress or allow arbitrary pods to call it.
+
+The cluster deployment uses an authenticated Valkey with `noeviction`, AOF `appendfsync always`, and a persistent local-path volume. Memory exhaustion must reject writes rather than evict replay or budget keys. This is shared process state, not multi-node storage HA: the current cluster has one node, so a node outage still takes the service down. Persist and protect the coordinator independently of the API pods.
+
+With no `REDIS_URL`, only standalone operation is supported: reports, caches, and quotas live in memory and clear on process restart. The internal admission endpoint returns 503 in standalone mode.
+
 ### Spotify credentials
 
 Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard). Authorize your own account with the [authorization code flow](https://developer.spotify.com/documentation/web-api/tutorials/code-flow). Request `user-read-currently-playing user-read-playback-state user-read-recently-played user-top-read` scopes. Exchange the authorization code for a refresh token. Set `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, and `SPOTIFY_REFRESH_TOKEN`. Keep the token and secret server-side. Spotify can limit access to approved users in development mode. Reauthorize when scopes change.
@@ -68,7 +82,7 @@ Unit=upayan-pc.service
 WantedBy=timers.target
 ```
 
-Run `systemctl --user daemon-reload`, then `systemctl --user enable --now upayan-pc.timer`. The service stores only the latest report in memory. A restart clears it. `online` becomes false after 45 seconds without a report. Signatures cover the timestamp, PC ID, and exact JSON body. The server rejects stale or repeated timestamps within the current process lifetime. Synchronize the PC clock. Do not expose port 8080 without a TLS proxy.
+Run `systemctl --user daemon-reload`, then `systemctl --user enable --now upayan-pc.timer`. With `REDIS_URL`, reports and replay watermarks survive API restarts in the shared coordinator; standalone mode holds only the latest report in memory. `online` becomes false after 45 seconds without a report. Signatures cover the timestamp, PC ID, and exact JSON body. The server rejects stale or repeated timestamps across all replicas. Synchronize the PC clock. Do not expose port 8080 without a TLS proxy.
 
 To publish Zed activity, set `ZED_PUBLIC_WORKSPACES` in the client environment. Give it an absolute directory. The directory covers itself and every workspace below it. Separate multiple directories with colons. For example, set `ZED_PUBLIC_WORKSPACES=/home/user/dev/personal` in `~/.config/upayan-pc.env`.
 
@@ -85,11 +99,11 @@ The timer measures the interval since its first observation of a session. A file
 The Rust proxy enforces its own upstream quota controls; the website's cache is not a security boundary:
 
 - Successful contents reads are cached for 1 hour. Failures, including missing paths, are cached for 30 seconds. The cache holds at most 64 paths and 16 MiB of response bodies; each upstream response is still limited to 4 MiB.
-- Cache misses are serialized, and concurrent reads of the same path reuse the first result. At most 16 requests can be fetching or waiting for a fetch; excess misses return 503 with `Retry-After: 1`. Fresh cached contents do not wait for this queue.
+- Cache misses are serialized, and concurrent reads of the same path reuse the first result. At most 16 requests per API replica can be fetching or waiting for a fetch; excess misses return 503 with `Retry-After: 1`. Shared-mode waiters also have a bounded deadline. Fresh cached contents do not wait for this queue.
 - All paths share a rolling 1-hour upstream budget: 30 calls without `DEVJOURNEY_GITHUB_TOKEN`, or 300 with it. Rejected paths and cache hits spend no quota. Every attempted upstream call counts, including errors and requests whose caller disconnects. Exhausting the budget returns 429 with `Retry-After`; cached contents remain available.
 - GitHub 403/429 responses pause all further cache misses for at least 60 seconds. A longer `Retry-After` or an exhausted `X-RateLimit-Reset` extends the pause. An otherwise successful response that exhausts GitHub quota also starts that pause. Other upstream failures except 404 pause misses for 30 seconds. During a pause, uncached reads return 503 with the remaining `Retry-After`, without calling GitHub.
 
-These controls live in memory and reset when the API restarts. They are per process: when deploying multiple replicas or sharing a GitHub token/egress IP with other services, enforce an additional shared request budget at ingress. A visitor can exhaust this route's deliberately small miss budget, but cannot make a single process spend the entire GitHub allowance. No database or frontend changes are required.
+With `REDIS_URL`, these budgets, cache entries, and cooldowns are cluster-wide and survive API restarts. Without it they are per process and reset on restart. Sharing a GitHub token or egress IP with other services still requires accounting for those consumers separately. Ingress admission bounds traffic before it reaches upstream providers; it is separate from the much smaller upstream cache-miss budget. A visitor can exhaust this route's deliberately small miss budget, but cannot multiply it by selecting different API replicas.
 
 ### GitHub contributions
 
@@ -138,18 +152,15 @@ curl -i http://127.0.0.1:8080/health
 curl -i http://127.0.0.1:8080/api/stats
 ```
 
+Distributed regression tests need an isolated Valkey/Redis (never production). Set `TEST_REDIS_URL` and run `cargo test --manifest-path api/Cargo.toml --locked -- --include-ignored` from the repository root. CI starts the pinned Valkey service and includes these tests on every API check. Each test uses its own key namespace.
+
 Build the included Dockerfile from `api/` with `docker build -t upayan-stats-api .`. Supply environment variables at runtime. Do not copy `.env` into the image. The container listens on port 8080.
 
 ## Production
 
-The API runs as the `upayan-api` ArgoCD application in its own namespace at
-`https://api.upayan.dev`. Manifests live in `upayanmazumder/cluster` under
-`k8s/apps/upayan-api`. The image updater tracks the `api:latest` digest that
-`.github/workflows/api.yml` publishes from `main`. The website runs on Vercel at
-`https://upayan.dev` with `API_URL=https://api.upayan.dev`. The API keeps one
-replica because the latest PC report and provider caches live in memory.
-Point the PC reporter at the same API URL. The retired `upayan-v5` namespace
-does not serve the API.
+The API is deployed through the `upayan-api` ArgoCD application in its own namespace at `https://api.upayan.dev`. Manifests live in `upayanmazumder/cluster` under `k8s/apps/upayan-api`. The scale-out manifests require a replica-safe build: the API workflow can publish immutable `v6-<commit>` tags through `workflow_dispatch` on branch `v6`, without changing production's `latest` tag. The cluster pins the selected release instead of following `latest`.
+
+The manifests run at least 3 API replicas (HPA range 3–5), use shared Valkey state and ForwardAuth admission, and stage the store, API, autoscaler, and ingress through ArgoCD sync waves. The website remains on Vercel at `https://upayan.dev` with `API_URL=https://api.upayan.dev`. Point the PC reporter at that same API URL. The retired `upayan-v5` namespace does not serve the API.
 
 ## Provider access problems
 

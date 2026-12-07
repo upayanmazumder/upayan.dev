@@ -15,6 +15,11 @@ use std::{
 };
 use tokio::sync::{Mutex, Semaphore};
 
+use crate::store::SharedStore;
+use shared::{Admission, LEASE_TTL, POLL, SharedCache, Unavailable};
+
+mod shared;
+
 const CACHE_TTL: Duration = Duration::from_secs(3600);
 const ERROR_TTL: Duration = Duration::from_secs(30);
 const BUDGET_WINDOW: Duration = Duration::from_secs(3600);
@@ -22,6 +27,7 @@ const MAX_ENTRIES: usize = 64;
 const MAX_CACHE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_PENDING: usize = 16;
+const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
 
 pub struct DevJourney {
     client: reqwest::Client,
@@ -32,6 +38,11 @@ pub struct DevJourney {
     // the next request before it spends quota. Cache hits never wait for this network-I/O gate.
     fetch_gate: Mutex<()>,
     pending: Semaphore,
+    /// Identifies the configured repository inside the shared coordinator.
+    scope: String,
+    /// With a coordinator, its cache, budget, cooldown and fetch lease replace `state` for every
+    /// replica, and `fetch_gate` only keeps this process's waiters from polling it concurrently.
+    shared: Option<SharedCache>,
 }
 
 #[derive(Default)]
@@ -62,6 +73,22 @@ impl ProxyReply {
             body: Bytes::from(json!({"error":message}).to_string()),
             retry_after,
         }
+    }
+}
+
+fn busy() -> ProxyReply {
+    ProxyReply::error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "GitHub contents proxy busy",
+        Some(Duration::from_secs(1)),
+    )
+}
+
+fn entry_ttl(status: StatusCode) -> Duration {
+    if status.is_success() {
+        CACHE_TTL
+    } else {
+        ERROR_TTL
     }
 }
 
@@ -154,11 +181,7 @@ impl ProxyState {
             path,
             CacheEntry {
                 at: Instant::now(),
-                ttl: if reply.status.is_success() {
-                    CACHE_TTL
-                } else {
-                    ERROR_TTL
-                },
+                ttl: entry_ttl(reply.status),
                 reply,
             },
         );
@@ -180,6 +203,11 @@ impl DevJourney {
     ) -> Self {
         Self {
             client,
+            scope: format!(
+                "devjourney:{}/{}",
+                utf8_percent_encode(&owner, NON_ALPHANUMERIC),
+                utf8_percent_encode(&repo, NON_ALPHANUMERIC)
+            ),
             repo_url: format!(
                 "{}/repos/{}/{}/contents",
                 api_base.trim_end_matches('/'),
@@ -190,7 +218,15 @@ impl DevJourney {
             state: Mutex::new(ProxyState::default()),
             fetch_gate: Mutex::new(()),
             pending: Semaphore::new(MAX_PENDING),
+            shared: None,
         }
+    }
+
+    /// Shares the contents cache, hourly budget, cooldown and fetch lease with every replica that
+    /// uses `store`. Without a store, this process keeps its own state.
+    pub fn with_store(mut self, store: Option<SharedStore>) -> Self {
+        self.shared = store.map(|store| SharedCache::new(store, &self.scope));
+        self
     }
 
     fn url(&self, path: Option<&str>) -> Result<String, &'static str> {
@@ -217,17 +253,20 @@ impl DevJourney {
     }
 
     async fn read(&self, path: String, url: String) -> ProxyReply {
-        // These are aggregate per-process budgets, not per-path/IP limits that visitors can evade.
+        // These are aggregate budgets, not per-path/IP limits that visitors can evade. Standalone,
+        // each process has its own; with a coordinator, every replica spends the same one.
         let budget = if self.token.is_some() { 300 } else { 30 };
+        if let Some(shared) = &self.shared {
+            return self
+                .read_shared(shared, &path, url, budget)
+                .await
+                .unwrap_or_else(ProxyReply::from);
+        }
         if let Some(reply) = self.state.lock().await.ready(&path, budget) {
             return reply;
         }
         let Ok(_pending) = self.pending.try_acquire() else {
-            return ProxyReply::error(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "GitHub contents proxy busy",
-                Some(Duration::from_secs(1)),
-            );
+            return busy();
         };
         let _gate = self.fetch_gate.lock().await;
         {
@@ -247,11 +286,51 @@ impl DevJourney {
         reply
     }
 
+    /// The standalone flow, coordinated across replicas: answer without waiting when possible,
+    /// then queue for the repository's single fetch lease until the owner publishes or it expires.
+    /// Any coordinator failure fails closed; there is no per-process fallback.
+    async fn read_shared(
+        &self,
+        shared: &SharedCache,
+        path: &str,
+        url: String,
+        budget: usize,
+    ) -> Result<ProxyReply, Unavailable> {
+        if let Admission::Ready(reply) = shared.admit(path, budget, false).await? {
+            return Ok(reply);
+        }
+        let Ok(_pending) = self.pending.try_acquire() else {
+            return Ok(busy());
+        };
+        // Long enough to outlast a lease that a cancelled or crashed owner left to expire.
+        let deadline = tokio::time::Instant::now() + LEASE_TTL;
+        let Ok(_gate) = tokio::time::timeout_at(deadline, self.fetch_gate.lock()).await else {
+            return Ok(busy());
+        };
+        loop {
+            match shared.admit(path, budget, true).await? {
+                Admission::Ready(reply) => return Ok(reply),
+                Admission::Reserved(token) => {
+                    let (reply, cooldown) = self.fetch(url).await;
+                    shared.publish(path, token, &reply, cooldown).await?;
+                    return Ok(reply);
+                }
+                Admission::Pending => {
+                    let now = tokio::time::Instant::now();
+                    if now >= deadline {
+                        return Ok(busy());
+                    }
+                    tokio::time::sleep_until(deadline.min(now + POLL)).await;
+                }
+            }
+        }
+    }
+
     async fn fetch(&self, url: String) -> (ProxyReply, Option<Duration>) {
         let mut request = self
             .client
             .get(url)
-            .timeout(Duration::from_secs(8))
+            .timeout(FETCH_TIMEOUT)
             .header(reqwest::header::ACCEPT, "application/vnd.github+json")
             .header(reqwest::header::USER_AGENT, "upayan.dev-devjourney-proxy")
             .header("X-GitHub-Api-Version", "2022-11-28");

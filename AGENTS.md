@@ -7,10 +7,11 @@ This repository contains a Rust stats API and the Next.js portfolio website. The
 ## Architecture & Data Flow
 
 - `api/src/main.rs` validates environment settings, creates one shared `reqwest::Client`, constructs providers, and registers Axum routes.
-- `GET /api/stats` fetches Spotify and Discord concurrently. Separate 60-second and 15-second caches store both successes and failures. The response keeps partial data and reports provider errors.
+- `GET /api/stats` fetches Spotify and Discord concurrently. Separate 10-second and 15-second caches store both successes and failures. With `REDIS_URL`, provider caches and refresh leases are shared across replicas. The response keeps partial data and reports provider errors.
 - `api/src/spotify.rs` refreshes an OAuth token and fetches playback, recent tracks, and top items. `api/src/discord.rs` reads Lanyard presence, not a Discord bot gateway.
-- `api/client/src/main.rs` reads Linux CPU, memory, root disk, and uptime data. It signs one report and exits. `api/src/pc.rs` verifies HMAC-SHA256, rejects stale or repeated timestamps, and holds only the latest report in memory.
+- `api/client/src/main.rs` reads Linux CPU, memory, root disk, and uptime data. It signs one report and exits. `api/src/pc.rs` verifies HMAC-SHA256 and atomically stores the latest report and replay watermark in the shared coordinator when configured; standalone mode uses process memory.
 - `api/src/devjourney.rs` proxies a configured GitHub repository's contents. It returns the raw GitHub JSON shape used by the previous website.
+- `api/src/store.rs` connects to the private Valkey/Redis coordinator for shared provider caches, leases, and global ingress admission. Multi-replica deployments require `REDIS_URL`; coordinator errors fail closed. `/ready` checks it, while `/health` checks only the process.
 - `app/src/app/` holds the home page, `/projects/[slug]`, `/certificates`, `/devjourney/[[...path]]`, metadata routes, and `/api/live`. Server components fetch `API_URL` directly. The browser polls only same-origin `/api/live`.
 - `app/src/data/*.ts` holds all site copy and content. `app/src/components/shell/section.tsx` holds the ruled `Section` every home section uses. The sticky header has only the name and a Resume link; there is no search, animation, smooth-scroll, or page-transition library.
 
@@ -29,6 +30,7 @@ Run Rust commands from the repository root, or enter the relevant crate director
 ```sh
 cargo run --manifest-path api/Cargo.toml
 cargo test --manifest-path api/Cargo.toml --locked
+TEST_REDIS_URL=redis://127.0.0.1:6379/0 cargo test --manifest-path api/Cargo.toml --locked -- --include-ignored
 cargo fmt --manifest-path api/Cargo.toml --check
 cargo clippy --manifest-path api/Cargo.toml --locked --all-targets -- -D warnings
 cargo fmt --manifest-path api/client/Cargo.toml --check
@@ -78,7 +80,7 @@ pnpm build
 
 ## Testing & QA
 
-- API tests are in `api/src/main.rs`. They use local Axum upstreams and real HTTP calls to check partial failures, private-field filtering, signatures, replay rejection, and proxy paths.
+- API tests use local Axum upstreams and real HTTP calls for partial failures, filtering, signatures, replay rejection, and proxy paths. Distributed tests in the PC, store, and DevJourney modules require an isolated `TEST_REDIS_URL` and `--include-ignored`; CI runs them against a pinned Valkey service.
 - Frontend tests use Vitest, jsdom, and Testing Library. Place tests beside source in `__tests__/`. Import Vitest helpers explicitly and assert user-visible behavior.
 - `app/src/test/setup.ts` installs jest-dom matchers and cleanup. Use `SKIP_ENV_VALIDATION=true` when tests import `@/env` without a URL.
 - No coverage threshold or end-to-end suite is configured. The PC client has no automated tests. Smoke changed routes and the actual one-shot client when behavior changes.

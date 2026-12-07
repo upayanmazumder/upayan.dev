@@ -23,7 +23,9 @@ export async function MetricsStrip() {
         {cells.map(metric => (
           <div
             key={metric.label}
-            className="flex flex-col gap-1 border-line px-5 py-5 md:border-r md:border-b-0 md:last:border-r-0 [&:nth-child(-n+2)]:border-b [&:nth-child(odd)]:border-r"
+            // Mobile: 2-up grid, ruled between columns and under the first row. md+: one row, ruled
+            // between cells; the column's own border closes the last one.
+            className="flex flex-col gap-1 border-line px-5 py-5 md:border-r md:last:border-r-0 max-md:[&:nth-child(-n+2)]:border-b max-md:[&:nth-child(odd):not(:last-child)]:border-r"
           >
             <dt className="order-2 text-xs text-muted-foreground">{metric.label}</dt>
             <dd className="order-1 font-mono text-2xl text-foreground">

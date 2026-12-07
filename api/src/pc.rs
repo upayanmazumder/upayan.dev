@@ -432,6 +432,32 @@ mod tests {
         }
 
         #[tokio::test]
+        async fn signed_report_at_size_limit_is_accepted() {
+            let url = serve(Arc::new(Pc::new(ID.into(), KEY.into()))).await;
+            let mut body = body(25.0);
+            body.extend(std::iter::repeat_n(' ', 4096 - body.len()));
+
+            assert_eq!(report(&url, now(), &body).await, StatusCode::ACCEPTED);
+            let (_, pc) = pc_status(&url).await;
+            assert_eq!(pc["stats"]["cpu_percent"], 25.0);
+        }
+
+        #[tokio::test]
+        async fn oversized_signed_report_is_rejected_without_storage() {
+            let url = serve(Arc::new(Pc::new(ID.into(), KEY.into()))).await;
+            let mut body = body(25.0);
+            body.extend(std::iter::repeat_n(' ', 4097 - body.len()));
+
+            assert_eq!(
+                report(&url, now(), &body).await,
+                StatusCode::PAYLOAD_TOO_LARGE
+            );
+            let (_, pc) = pc_status(&url).await;
+            assert_eq!(pc["online"], false);
+            assert_eq!(pc["lastSeen"], Value::Null);
+        }
+
+        #[tokio::test]
         #[ignore = "requires TEST_REDIS_URL"]
         async fn replicas_share_latest_report_and_watermark() {
             let (url, namespace) = (redis_url(), namespace());

@@ -10,7 +10,7 @@ import { useNow } from './use-now';
 interface SpotifyTileProps {
   data: LiveSpotify | null | undefined;
   loading: boolean;
-  /** Epoch ms when `data` arrived; progress ticks forward from here between polls. */
+  /** Epoch ms when `data` arrived; seeds the clocks so they never start before it. */
   receivedAt: number;
   /** Panel on screen and tab visible; the progress clock runs only then. */
   active: boolean;
@@ -31,6 +31,8 @@ export function SpotifyTile({ data, loading, receivedAt, active, className }: Sp
             <span aria-hidden className="size-1.5 rounded-full bg-tint" />
             Now playing
           </>
+        ) : data?.state === 'paused' ? (
+          'Paused'
         ) : data?.state === 'recent' ? (
           'Last played'
         ) : null
@@ -80,13 +82,12 @@ export function SpotifyTile({ data, loading, receivedAt, active, className }: Sp
               <Progress
                 progressMs={data.progressMs}
                 durationMs={track.durationMs}
+                measuredAt={data.measuredAt}
                 since={receivedAt}
                 active={active}
               />
             ) : data.state === 'recent' && data.playedAt ? (
-              <p className="mt-1 font-mono text-xs text-muted-foreground">
-                {shortDuration((receivedAt - Date.parse(data.playedAt)) / 1000)} ago
-              </p>
+              <PlayedAgo playedAt={Date.parse(data.playedAt)} since={receivedAt} active={active} />
             ) : null}
           </div>
         </div>
@@ -100,19 +101,40 @@ const clock = (ms: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
+function PlayedAgo({
+  playedAt,
+  since,
+  active,
+}: {
+  playedAt: number;
+  since: number;
+  active: boolean;
+}) {
+  const now = useNow(since, 30_000, active);
+  return (
+    <p className="mt-1 font-mono text-xs text-muted-foreground">
+      {shortDuration((now - playedAt) / 1000)} ago
+    </p>
+  );
+}
+
 function Progress({
   progressMs,
   durationMs,
+  measuredAt,
   since,
   active,
 }: {
   progressMs: number;
   durationMs: number;
+  measuredAt: number;
   since: number;
   active: boolean;
 }) {
   const now = useNow(since, 1000, active);
-  const elapsed = Math.min(durationMs, progressMs + (now - since));
+  // Extrapolate from when the API read the player, not from when this browser got the (possibly
+  // cached) payload; otherwise every poll pulls the bar back by the cache age.
+  const elapsed = Math.min(durationMs, Math.max(0, progressMs + (now - measuredAt)));
   return (
     <div className="mt-1 flex items-center gap-3 font-mono text-[0.7rem] text-muted-foreground tabular-nums">
       <span>{clock(elapsed)}</span>

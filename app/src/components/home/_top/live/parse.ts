@@ -16,6 +16,7 @@ const spotifySchema = z.object({
     .object({
       isPlaying: z.boolean(),
       progress: z.number().nullish(),
+      fetchedAt: z.number().nullish(),
       track: trackSchema.nullish(),
     })
     .nullish(),
@@ -46,7 +47,13 @@ const pcSchema = z.object({
       memory_total_bytes: z.number(),
       uptime_seconds: z.number(),
       zed: z
-        .object({ workspace: z.string(), file: z.string(), active_seconds: z.number() })
+        .object({
+          workspace: z.string(),
+          file: z.string(),
+          active_seconds: z.number(),
+          last_active_at: z.number().nullish(),
+          is_active: z.boolean().default(false),
+        })
         .nullish()
         .catch(null),
     })
@@ -81,12 +88,22 @@ function toTrack(track: z.infer<typeof trackSchema> | null | undefined): LiveTra
   };
 }
 
-function toSpotify(raw: unknown): LiveSpotify | null {
+function toSpotify(raw: unknown, now: number): LiveSpotify | null {
   const parsed = spotifySchema.safeParse(raw);
   if (!raw || !parsed.success) return null;
   const { playback, recent } = parsed.data;
-  const playing = playback?.isPlaying ? toTrack(playback.track) : null;
-  if (playing) return { state: 'playing', track: playing, progressMs: playback?.progress ?? null };
+  const current = toTrack(playback?.track);
+  if (current && playback?.isPlaying) {
+    return {
+      state: 'playing',
+      track: current,
+      progressMs: playback.progress ?? null,
+      // Older API builds omit `fetchedAt`; "now" is the best remaining guess.
+      measuredAt: playback.fetchedAt ?? now,
+    };
+  }
+  // A paused track is still the current one; the recent list only holds finished plays.
+  if (current) return { state: 'paused', track: current };
   const last = recent?.[0];
   const lastTrack = toTrack(last?.track);
   if (lastTrack) return { state: 'recent', track: lastTrack, playedAt: last?.playedAt ?? null };
@@ -131,15 +148,18 @@ function toPc(raw: unknown): LivePc | null {
           workspace: stats.zed.workspace,
           file: stats.zed.file,
           activeSeconds: stats.zed.active_seconds,
+          lastActiveAt: stats.zed.last_active_at ?? lastSeen,
+          // The editor counts as active only while the machine is still reporting.
+          active: online && stats.zed.is_active,
         }
       : null,
   };
 }
 
 /** Reduces the Rust `/api/stats` payload to display fields. */
-export function toLiveResponse(stats: z.infer<typeof statsSchema>): LiveResponse {
+export function toLiveResponse(stats: z.infer<typeof statsSchema>, now = Date.now()): LiveResponse {
   return {
-    spotify: toSpotify(stats.spotify),
+    spotify: toSpotify(stats.spotify, now),
     discord: toDiscord(stats.discord),
     pc: toPc(stats.pc),
   };

@@ -38,7 +38,13 @@ export function MachineTile({ data, loading, receivedAt, active, className }: Ma
       aside={
         data ? (
           data.online ? (
-            <Uptime seconds={data.uptimeSeconds} since={receivedAt} active={active} />
+            <Uptime
+              seconds={data.uptimeSeconds}
+              lastSeen={data.lastSeen}
+              online={data.online}
+              since={receivedAt}
+              active={active}
+            />
           ) : (
             'offline'
           )
@@ -68,9 +74,23 @@ export function MachineTile({ data, loading, receivedAt, active, className }: Ma
   );
 }
 
-function Uptime({ seconds, since, active }: { seconds: number; since: number; active: boolean }) {
-  const now = useNow(since, 30_000, active);
-  return <span>up {shortDuration(seconds + (now - since) / 1000)}</span>;
+/** Uptime at the last report, carried forward only while the machine is still reporting. */
+function Uptime({
+  seconds,
+  lastSeen,
+  online,
+  since,
+  active,
+}: {
+  seconds: number;
+  lastSeen: number;
+  online: boolean;
+  since: number;
+  active: boolean;
+}) {
+  const now = useNow(since, 30_000, active && online);
+  if (!online) return <span>last seen {shortDuration(now / 1000 - lastSeen)} ago</span>;
+  return <span>up {shortDuration(seconds + Math.max(0, now / 1000 - lastSeen))}</span>;
 }
 
 /** Labelled horizontal bar for a 0–1 reading. */

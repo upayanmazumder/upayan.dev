@@ -40,7 +40,7 @@ export function PresenceLine({ className }: { className?: string }) {
     });
   }
   const pc = data?.pc;
-  if (pc?.online && pc.zed) {
+  if (pc?.zed?.active) {
     segments.push({ key: 'zed', node: <span className="truncate">Editing {pc.zed.file}</span> });
   }
 

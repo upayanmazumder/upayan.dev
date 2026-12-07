@@ -20,6 +20,8 @@ use crate::store::SharedStore;
 
 type HmacSha256 = Hmac<Sha256>;
 
+pub const MAX_REPORT_BYTES: usize = 4096;
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct ZedActivity {
     pub workspace: String,
@@ -223,6 +225,12 @@ pub async fn ingest(
     headers: HeaderMap,
     body: Bytes,
 ) -> (StatusCode, Json<Value>) {
+    if body.len() > MAX_REPORT_BYTES {
+        return (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Json(json!({"error":"report too large"})),
+        );
+    }
     let unauthorized = || {
         (
             StatusCode::UNAUTHORIZED,

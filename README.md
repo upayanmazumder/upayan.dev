@@ -33,6 +33,12 @@ The website displays my projects, verified certificates, and live status tiles. 
 - [Repository Guidelines](AGENTS.md)
 - [Security Policy](SECURITY.md)
 
+## Dependency checks
+
+Frontend CI runs `pnpm audit --audit-level high` before lint, type, test, and build checks.
+Run this command from `app/`. Keep the security overrides in `app/pnpm-workspace.yaml` and regenerate `app/pnpm-lock.yaml` after an override change.
+The current overrides require `cross-spawn` 7.1.1 or later in the 7.x series and `minimatch` 11.0.7 or later in the 11.x series.
+
 ## License
 
 This project uses the [MIT License](LICENSE).

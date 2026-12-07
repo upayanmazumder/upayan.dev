@@ -272,7 +272,7 @@ fn router(state: Shared, origin: Option<HeaderValue>) -> Router {
         app = app.merge(
             Router::new()
                 .route("/api/pc/report", post(pc::ingest))
-                .layer(DefaultBodyLimit::max(4096))
+                .layer(DefaultBodyLimit::max(pc::MAX_REPORT_BYTES))
                 .with_state(pc.clone()),
         );
     }

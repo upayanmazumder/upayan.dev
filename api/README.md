@@ -131,7 +131,7 @@ The service caches a successful calendar for 6 hours. Concurrent requests share 
 | `GET /api/stats/spotify` | `{ "data": ..., "error": null }` on success. |
 | `GET /api/stats/discord` | `{ "data": ..., "error": null }` on success. |
 | `GET /api/stats/pc` | `{ "online": false, "lastSeen": null, "stats": null }` before the first report. When enabled, `stats.zed` contains a workspace, file, `active_seconds`, `last_active_at`, `is_active`, and an optional GitHub `repo` slug. |
-| `POST /api/pc/report` | Requires `X-PC-ID`, `X-Timestamp`, and `X-Signature`. Returns 202 after a valid report. |
+| `POST /api/pc/report` | Requires `X-PC-ID`, `X-Timestamp`, and `X-Signature`. Returns 202 after a valid report. The body must not exceed 4096 bytes. The route and handler enforce this limit before deserialization and return 413 for larger reports. |
 | `GET /devjourney?path=...` | Raw GitHub contents JSON for the configured repository. |
 | `GET /api/github/contributions` | `{ "user": ..., "total": 0, "weeks": [{ "days": [{ "date": ..., "count": 0, "level": 0 }] }], "fetched_at": ... }`. |
 

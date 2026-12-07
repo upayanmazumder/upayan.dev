@@ -61,7 +61,8 @@ export function Wordmark() {
   }, [near]);
 
   return (
-    <div ref={ref} aria-hidden className="@container pt-12 select-none">
+    // The fill boxes reach below the wordmark over the sitemap row, so the decoration must not take clicks.
+    <div ref={ref} aria-hidden className="@container pointer-events-none pt-12 select-none">
       <p className="text-center font-display text-[21cqw] leading-[0.8] font-bold tracking-tight text-transparent [-webkit-text-stroke:1px_var(--color-line-strong)]">
         {[...WORD].map((letter, i) => (
           <span

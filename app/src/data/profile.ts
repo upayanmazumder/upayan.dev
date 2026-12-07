@@ -5,7 +5,13 @@ export const profile = {
   firstName: 'Upayan',
   role: 'Full-stack & platform engineer',
   sentence: 'I build web products and the infrastructure that runs them.',
-  currently: ['Junior Software Engineer at 797th LLC', 'Infrastructure lead for VCAP at VIT'],
+  currently: [
+    'Junior Software Engineer at 797th LLC',
+    'Full Stack Developer Intern at ACEVO Global',
+    'Infrastructure lead for VCAP at VIT',
+  ],
+  /** Shows the availability badge in the hero and switches the contact line to the hiring copy. */
+  openToWork: false,
   status: 'Open to full-time & internships',
   location: 'India',
   timeZone: 'Asia/Kolkata',

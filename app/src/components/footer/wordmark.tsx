@@ -22,12 +22,21 @@ export function Wordmark() {
     let frame = 0;
     let shown = -1;
     let target = 0;
-    // The drawn progress eases toward the scroll position, so the letters trail the scroll slowly.
-    const tick = () => {
-      shown = shown < 0 ? target : shown + (target - shown) * 0.045;
+    let last = 0;
+    // The drawn progress eases toward the scroll position (time constant ~370 ms, independent of the
+    // display's refresh rate), so the letters trail the scroll slowly.
+    const tick = (now: number) => {
+      const step = last ? 1 - Math.exp(-(now - last) / 370) : 0.045;
+      last = now;
+      shown = shown < 0 ? target : shown + (target - shown) * step;
       if (Math.abs(target - shown) < 0.001) shown = target;
       el.style.setProperty('--p', shown.toFixed(4));
-      frame = shown === target ? 0 : requestAnimationFrame(tick);
+      if (shown === target) {
+        frame = 0;
+        last = 0;
+      } else {
+        frame = requestAnimationFrame(tick);
+      }
     };
     const measure = () => {
       const root = document.documentElement;
@@ -40,10 +49,14 @@ export function Wordmark() {
     measure();
     window.addEventListener('scroll', measure, { passive: true });
     window.addEventListener('resize', measure);
+    // Content above (live tiles, lazy widgets) can change the page height without a scroll event.
+    const resize = new ResizeObserver(measure);
+    resize.observe(document.body);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
+      resize.disconnect();
     };
   }, [near]);
 
@@ -57,7 +70,9 @@ export function Wordmark() {
             style={{ '--i': i } as CSSProperties}
           >
             {letter}
-            <span className="wordmark-fill absolute inset-0 bg-linear-to-b from-foreground/20 to-foreground/5 bg-clip-text text-transparent [-webkit-text-stroke:0]">
+            {/* The 0.8 line height is shorter than the glyphs, and a text-clipped background only
+                paints inside the box, so the box reaches past the cap top and the Y's descender. */}
+            <span className="wordmark-fill absolute inset-x-0 -top-[0.2em] -bottom-[0.3em] bg-linear-to-b from-foreground/20 to-foreground/5 bg-clip-text pt-[0.2em] text-transparent [-webkit-text-stroke:0]">
               {letter}
             </span>
           </span>

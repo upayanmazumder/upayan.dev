@@ -32,6 +32,7 @@ Set the same private `REDIS_URL` and `REDIS_NAMESPACE` on every replica. `REDIS_
 - DevJourney cache entries, upstream budgets, cooldowns, and fetch leases are shared across replicas, with the same cache size limits. Uncached reads fail closed when the coordinator is unavailable.
 - `GET /health` checks only the process. `GET /ready` also checks the configured coordinator and returns 503 when it is unavailable; use readiness, not liveness, to remove disconnected pods from service.
 - `GET /internal/admit` is the internal Traefik ForwardAuth target. It spends one token from a shared global bucket (5 requests/second, burst 20), returning 204 when admitted, 429 with `Retry-After` when limited, and 503 on coordinator errors. Do not expose `/internal` through public ingress or allow arbitrary pods to call it.
+- Readiness and admission each have a two-second total coordinator deadline, including connection-manager reconnection. A coordinator outage must not strand ingress auth calls while reconnect attempts run in the background.
 
 The cluster deployment uses an authenticated Valkey with `noeviction`, AOF `appendfsync always`, and a persistent local-path volume. Memory exhaustion must reject writes rather than evict replay or budget keys. This is shared process state, not multi-node storage HA: the current cluster has one node, so a node outage still takes the service down. Persist and protect the coordinator independently of the API pods.
 

@@ -77,21 +77,28 @@ impl SharedStore {
     }
 
     pub async fn ping(&self) -> Result<(), String> {
-        redis::cmd("PING")
-            .query_async::<String>(&mut self.connection.clone())
-            .await
-            .map(|_| ())
-            .map_err(|_| UNAVAILABLE.to_owned())
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            redis::cmd("PING").query_async::<String>(&mut self.connection.clone()),
+        )
+        .await
+        .map_err(|_| UNAVAILABLE.to_owned())?
+        .map(|_| ())
+        .map_err(|_| UNAVAILABLE.to_owned())
     }
 
     /// Returns a retry delay in milliseconds (zero means admitted). This is used by Traefik's
     /// internal ForwardAuth endpoint, not a user-selected key or forwarded IP address.
     pub async fn admit(&self) -> Result<u64, String> {
-        redis::Script::new(INGRESS_ADMIT)
-            .key(self.key("ingress:api"))
-            .invoke_async(&mut self.connection.clone())
-            .await
-            .map_err(|_| UNAVAILABLE.to_owned())
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            redis::Script::new(INGRESS_ADMIT)
+                .key(self.key("ingress:api"))
+                .invoke_async(&mut self.connection.clone()),
+        )
+        .await
+        .map_err(|_| UNAVAILABLE.to_owned())?
+        .map_err(|_| UNAVAILABLE.to_owned())
     }
 
     pub async fn cached<F, Fut, T>(

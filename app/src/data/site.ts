@@ -3,17 +3,16 @@ import type { Sponsor } from './types';
 export interface NavItem {
   label: string;
   href: string;
-  /** Short description shown in the command palette. */
-  hint: string;
 }
 
+/** Footer sitemap links. */
 export const navItems: NavItem[] = [
-  { label: 'Home', href: '/', hint: 'Start here' },
-  { label: 'Experience', href: '/#work', hint: 'Jobs and internships' },
-  { label: 'Projects', href: '/#projects', hint: 'What I built' },
-  { label: 'Certificates', href: '/certificates', hint: 'Courses and hackathons' },
-  { label: 'DevJourney', href: '/devjourney', hint: 'Code I wrote while learning' },
-  { label: 'Resume', href: '/Upayan_Mazumder_Resume.pdf', hint: 'One-page PDF' },
+  { label: 'Home', href: '/' },
+  { label: 'Experience', href: '/#work' },
+  { label: 'Projects', href: '/#projects' },
+  { label: 'Certificates', href: '/certificates' },
+  { label: 'DevJourney', href: '/devjourney' },
+  { label: 'Resume', href: '/Upayan_Mazumder_Resume.pdf' },
 ];
 
 export const contact = {

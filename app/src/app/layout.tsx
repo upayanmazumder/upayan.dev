@@ -6,7 +6,7 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import './globals.css';
 
 import { SiteFooter } from '@/components/footer/site-footer';
-import { SiteHeader, SiteNav } from '@/components/nav';
+import { SiteHeader } from '@/components/nav';
 import { QueryProvider } from '@/components/providers';
 import { Toaster } from '@/components/ui/sonner';
 import { profile } from '@/data/profile';
@@ -47,7 +47,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <QueryProvider>
           <NuqsAdapter>
             <SiteHeader />
-            <SiteNav />
             <main id="main">{children}</main>
             <SiteFooter />
           </NuqsAdapter>

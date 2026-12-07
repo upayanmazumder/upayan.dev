@@ -50,7 +50,7 @@ export const primarySocials: Social[] = [
   },
 ];
 
-/** Shown in the contact block and the command palette. */
+/** Shown in the contact block after the primary socials. */
 export const otherSocials: Social[] = [
   {
     id: 'leetcode',

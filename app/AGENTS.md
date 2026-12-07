@@ -61,9 +61,7 @@ src/
   hooks/                # Cross-cutting use* hooks (≥3 consumers or truly shared)
     use-mounted.ts
     use-zod-form.ts     # useZodForm(schema, options) — RHF + zodResolver
-  stores/               # Zustand stores
-    ui-store.ts         # useUiStore — whether the command palette is open
-    index.ts
+  stores/               # Zustand stores (none at the moment)
   schemas/              # Shared Zod schemas
     common.ts           # emailSchema, paginationSchema, paginatedResponseSchema, …
     index.ts
@@ -220,7 +218,7 @@ Dark mode is class-based (`@custom-variant dark (&:is(.dark *))`). `next-themes`
 
 ## Motion
 
-There is no animation library, smooth-scroll library, page transition, or preloader. Motion is limited to interaction feedback: hover and focus colour, `<details>` expand and collapse, and `tw-animate-css` enter classes (`animate-in fade-in`) on the command palette and certificate lightbox. Pair every transition or enter animation with `motion-reduce:` overrides. CSS `scroll-behavior: smooth` applies only under `prefers-reduced-motion: no-preference`.
+There is no animation library, smooth-scroll library, page transition, or preloader. Motion is limited to interaction feedback (hover and focus colour, `<details>` expand and collapse, the `tw-animate-css` enter on the certificate lightbox) and the scroll-linked footer wordmark, which `components/footer/wordmark.tsx` drives through a `--p` custom property while it is near the viewport. Pair every transition or animation with `motion-reduce:` overrides. CSS `scroll-behavior: smooth` applies only under `prefers-reduced-motion: no-preference`.
 
 Brand icons and logos stay gray until their interactive container is hovered or focused. `BrandIcon` emits `data-brand` with a `--brand` colour and `Logo` emits `data-mono` (opt out with `mono={false}`); the unlayered rules at the end of `globals.css` colour them when an ancestor `a`, `button`, `summary`, or `[data-hover-scope]` is hovered or focused. Mark non-link rows that should trigger it with `data-hover-scope`.
 

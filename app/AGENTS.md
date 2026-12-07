@@ -19,12 +19,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Next.js 16 (App Router) production-ready starter with:
 
 - **Tailwind CSS v4** — utility-first styling, `@custom-variant dark` for class-based dark mode
-- **Framer Motion** — animation primitives via `LazyMotion + domAnimation`
 - **shadcn/ui** — component primitives via `@base-ui/react`
 - **next-themes** — system/light/dark theme switching
 - **TanStack Query v5** — async server state with SSR prefetch support
 - **Axios** — HTTP client with typed error normalisation
-- **Zustand v5** — client state with auto-selector helpers
 - **t3-env + Zod v4** — build-time environment validation
 - **React Hook Form + Zod v4** — type-safe forms via `useZodForm`
 - **Sonner** — themed toast notifications
@@ -43,14 +41,11 @@ src/
   app/                  # Next.js App Router pages and layouts
     layout.tsx          # Root layout — providers live here
     page.tsx            # Home page
-    motion/             # /motion demo route
   components/
     providers/          # Client-side React context providers
       query-provider.tsx
       theme-provider.tsx
       index.ts          # Barrel export
-    motion/             # Framer Motion wrapper components
-      index.ts
     ui/                 # shadcn-style primitive components
       button.tsx
       sonner.tsx        # Themed <Toaster>
@@ -61,14 +56,10 @@ src/
     index.ts            # Barrel export
   lib/                  # Cross-cutting utilities (no side effects, tree-shakeable)
     utils.ts            # cn() — clsx + tailwind-merge
-    motion.ts           # Shared animation variants and constants
     query.ts            # makeQueryClient(), getQueryClient(), createQueryKeys()
   hooks/                # Cross-cutting use* hooks (≥3 consumers or truly shared)
     use-mounted.ts
     use-zod-form.ts     # useZodForm(schema, options) — RHF + zodResolver
-  stores/               # Zustand stores
-    ui-store.ts         # useUiStore — which overlay (menu / palette) is open
-    index.ts
   schemas/              # Shared Zod schemas
     common.ts           # emailSchema, paginationSchema, paginatedResponseSchema, …
     index.ts
@@ -183,13 +174,6 @@ Blank lines between each group are auto-inserted — do not add them by hand.
 - Client components use `useQuery`, `useMutation`, `useSuspenseQuery` from `@tanstack/react-query`.
 - The TanStack Query ESLint plugin (`@tanstack/eslint-plugin-query`) enforces exhaustive query keys.
 
-### State Management (Zustand)
-
-- One store per file in `src/stores/`. Use curried `create<State>()` form.
-- Read state with an inline selector: `useStore(state => state.field)`. Do not use `store.use.field()` helpers. The React Compiler does not see them as hooks and can call them conditionally, which breaks hook order.
-- For persisted stores, add `persist()` middleware.
-- Server-side hydration: guard with `useMounted()` or call `store.persist.rehydrate()` as needed.
-
 ### Forms
 
 - Use `useZodForm(schema, options?)` from `@/hooks/use-zod-form` — wires RHF + `zodResolver`.
@@ -225,9 +209,9 @@ Dark mode is class-based (`@custom-variant dark (&:is(.dark *))`). `next-themes`
 
 ## Motion
 
-`MotionProvider` wraps the app with `LazyMotion features={loadFeatures} strict` plus `MotionConfig reducedMotion="user"`. The features module (`components/motion/features.ts`) re-exports `domMax` and is loaded lazily, so the layout and gesture code stays out of the initial chunk. `strict` mode throws at runtime if any component renders `motion.*` elements. Use `m.*` (`m.div`, `m.span`, etc.) instead. Hooks like `useSpring`, `useMotionValue`, `useTransform`, `useInView`, and wrapper components like `AnimatePresence` and `LayoutGroup` are unaffected.
+There is no animation library, smooth-scroll library, page transition, or preloader. Motion is limited to interaction feedback (hover and focus colour, `<details>` expand and collapse, the `tw-animate-css` enter on the certificate lightbox) and the scroll-linked footer wordmark, which `components/footer/wordmark.tsx` drives through a `--p` custom property while it is near the viewport. Pair every transition or animation with `motion-reduce:` overrides. CSS `scroll-behavior: smooth` applies only under `prefers-reduced-motion: no-preference`.
 
-Shared variants and transition presets live in `src/lib/motion.ts`. Add new ones there, not inline.
+Brand icons and logos stay gray until their interactive container is hovered or focused. `BrandIcon` emits `data-brand` with a `--brand` colour and `Logo` emits `data-mono` (opt out with `mono={false}`); the unlayered rules at the end of `globals.css` colour them when an ancestor `a`, `button`, `summary`, or `[data-hover-scope]` is hovered or focused. Mark non-link rows that should trigger it with `data-hover-scope`.
 
 Import brand icons through `src/components/ui/brand-paths.ts` (curated named imports from `simple-icons`). Never `import * as` from `simple-icons`.
 
@@ -239,9 +223,9 @@ Loops, intervals, rAF callbacks, pointer listeners, and polling must stop when o
 - `useInViewport(ref, rootMargin?)` — true when the element is near the viewport (default 200 px margin).
 - `useActive(ref, rootMargin?)` — both conditions combined.
 
-For GSAP infinite tweens, pause and resume the tween or timeline rather than recreating it. `useNow(since, intervalMs, enabled)` in `components/home/_top/live/use-now.ts` already accepts an `enabled` flag driven by `useActive`.
+`useNow(since, intervalMs, enabled)` in `components/home/_top/live/use-now.ts` accepts an `enabled` flag driven by `useActive`.
 
-SplitText loads through `@/lib/gsap-split` only when a text effect needs it. Keep `ScrollTrigger` in the shared GSAP module because the layout scroll controller uses it immediately. Below-the-fold widgets use `NearWidget` to retain server-rendered text and links until interaction code loads. Keep each fallback the same height as its interactive view.
+Below-the-fold widgets use `NearWidget` to retain server-rendered text and links until interaction code loads. Keep each fallback the same height as its interactive view.
 
 ## Testing
 
@@ -249,7 +233,7 @@ SplitText loads through `@/lib/gsap-split` only when a text effect needs it. Kee
 - Setup file: `src/test/setup.ts` — imports jest-dom matchers and registers `afterEach(cleanup)`.
 - Import `describe`, `it`, `expect`, etc. explicitly from `vitest`.
 - Use `@testing-library/react` for component tests; `@testing-library/user-event` for interactions.
-- **What to test:** unit tests for all `lib/`, `api/`, `schemas/`, `utils/`, and `stores/` utilities; component tests for interactive components (state, events, ARIA). Skip pure layout/presentational components.
+- **What to test:** unit tests for all `lib/`, `api/`, `schemas/`, and `utils/` utilities; component tests for interactive components (state, events, ARIA). Skip pure layout/presentational components.
 - Test behaviour, not implementation. Assert roles, labels, and states — not class strings or style values.
 - Set `SKIP_ENV_VALIDATION=true` when running tests that transitively import `@/env` or `@/api/client`.
 

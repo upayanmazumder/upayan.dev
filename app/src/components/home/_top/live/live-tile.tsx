@@ -1,58 +1,40 @@
 import type { ReactNode } from 'react';
 
-import BorderGlow from '@/components/rb/BorderGlow';
 import { cn } from '@/lib/utils';
-
-import { Decrypt } from '../hero/decrypt';
 
 interface LiveTileProps {
   label: string;
   icon: ReactNode;
   /** Short state at the top right, e.g. "Now playing". */
   aside?: ReactNode;
-  /** Layer behind the content, clipped to the tile, e.g. blurred album art. */
-  backdrop?: ReactNode;
   className?: string;
   children: ReactNode;
 }
 
-/** Bento tile for the live section. The border glows toward the pointer (React Bits BorderGlow). */
-export function LiveTile({ label, icon, aside, backdrop, className, children }: LiveTileProps) {
+/** Card for one live provider in the Now section. */
+export function LiveTile({ label, icon, aside, className, children }: LiveTileProps) {
   return (
-    <article data-tile className={cn('min-w-0', className)}>
-      <BorderGlow
-        backgroundColor="var(--surface)"
-        borderRadius={16}
-        glowColor="165 55 55"
-        colors={['#6fd8a6', '#3fbf82', '#c6f6df']}
-        glowRadius={20}
-        glowIntensity={0.4}
-        edgeSensitivity={25}
-        fillOpacity={0.15}
-        className="h-full w-full"
-      >
-        <div className="relative isolate flex h-full flex-col gap-3 overflow-hidden rounded-[15px] p-4">
-          {backdrop ? (
-            <div aria-hidden className="absolute inset-0 -z-10">
-              {backdrop}
-            </div>
-          ) : null}
-          <header className="flex items-center justify-between gap-3">
-            <h3 className="label flex items-center gap-2">
-              <span className="flex size-4 items-center justify-center text-muted-foreground">
-                {icon}
-              </span>
-              {label}
-            </h3>
-            {aside ? (
-              <span className="flex items-center gap-2 font-mono text-[0.65rem] text-muted-foreground tabular-nums">
-                {aside}
-              </span>
-            ) : null}
-          </header>
-          {children}
-        </div>
-      </BorderGlow>
+    <article
+      data-hover-scope
+      className={cn(
+        'flex min-h-32 min-w-0 flex-col gap-3 rounded-lg border border-line bg-surface/50 p-4 transition-colors hover:border-line-strong',
+        className
+      )}
+    >
+      <header className="flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 label">
+          <span className="flex size-4 items-center justify-center text-muted-foreground">
+            {icon}
+          </span>
+          {label}
+        </h3>
+        {aside ? (
+          <span className="flex items-center gap-2 font-mono text-[0.65rem] text-muted-foreground tabular-nums">
+            {aside}
+          </span>
+        ) : null}
+      </header>
+      {children}
     </article>
   );
 }
@@ -80,9 +62,4 @@ export function TileSkeleton({ lines = 2 }: { lines?: number }) {
       ))}
     </div>
   );
-}
-
-/** Live value that scrambles into place once on first view; later polls swap the text in plainly. */
-export function Scramble({ text, className }: { text: string; className?: string }) {
-  return <Decrypt text={text} className={className} />;
 }

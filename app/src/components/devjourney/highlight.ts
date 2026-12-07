@@ -29,7 +29,7 @@ export async function highlight(
 ): Promise<string> {
   return codeToHtml(code, {
     lang: language in bundledLanguages ? language : 'text',
-    theme: 'github-dark-default',
+    theme: 'github-dark-dimmed',
     transformers: withLineNumbers ? [paneBackground, lineNumbers] : [paneBackground],
   });
 }

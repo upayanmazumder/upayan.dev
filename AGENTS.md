@@ -7,19 +7,20 @@ This repository contains a Rust stats API and the Next.js portfolio website. The
 ## Architecture & Data Flow
 
 - `api/src/main.rs` validates environment settings, creates one shared `reqwest::Client`, constructs providers, and registers Axum routes.
-- `GET /api/stats` fetches Spotify and Discord concurrently. Separate 60-second and 15-second caches store both successes and failures. The response keeps partial data and reports provider errors.
+- `GET /api/stats` fetches Spotify and Discord concurrently. Separate 10-second and 15-second caches store both successes and failures. With `REDIS_URL`, provider caches and refresh leases are shared across replicas. The response keeps partial data and reports provider errors.
 - `api/src/spotify.rs` refreshes an OAuth token and fetches playback, recent tracks, and top items. `api/src/discord.rs` reads Lanyard presence, not a Discord bot gateway.
-- `api/client/src/main.rs` reads Linux CPU, memory, root disk, and uptime data. It signs one report and exits. `api/src/pc.rs` verifies HMAC-SHA256, rejects stale or repeated timestamps, and holds only the latest report in memory.
+- `api/client/src/main.rs` reads Linux CPU, memory, root disk, and uptime data. It signs one report and exits. `api/src/pc.rs` verifies HMAC-SHA256 and atomically stores the latest report and replay watermark in the shared coordinator when configured; standalone mode uses process memory.
 - `api/src/devjourney.rs` proxies a configured GitHub repository's contents. It returns the raw GitHub JSON shape used by the previous website.
+- `api/src/store.rs` connects to the private Valkey/Redis coordinator for shared provider caches, leases, and global ingress admission. Multi-replica deployments require `REDIS_URL`; coordinator errors fail closed. `/ready` checks it, while `/health` checks only the process.
 - `app/src/app/` holds the home page, `/projects/[slug]`, `/certificates`, `/devjourney/[[...path]]`, metadata routes, and `/api/live`. Server components fetch `API_URL` directly. The browser polls only same-origin `/api/live`.
-- `app/src/data/*.ts` holds all site copy and content. `app/src/components/shell/` holds the rails backdrop, `Section`, `Reveal`, and Lenis. GSAP comes only from `@/lib/gsap`. Vendored React Bits components live in `app/src/components/rb/`.
+- `app/src/data/*.ts` holds all site copy and content. `app/src/components/shell/section.tsx` holds the ruled `Section` every home section uses. The sticky header has only the name and a Resume link; there is no search, animation, smooth-scroll, or page-transition library.
 
 ## Key Directories
 
 - `api/src/`: HTTP routes, provider clients, and PC report validation.
 - `api/client/`: Separate Linux reporter crate with its own `Cargo.lock`. It is not part of the API image or a Cargo workspace.
 - `app/src/app/`: App Router pages and root layout.
-- `app/src/api/`, `app/src/components/`, `app/src/lib/`, `app/src/stores/`: Frontend HTTP, UI, shared utilities, and client state.
+- `app/src/api/`, `app/src/components/`, `app/src/lib/`: Frontend HTTP, UI, and shared utilities.
 - `.github/workflows/`: Every PR runs frontend and API checks. Only validated `main` API changes publish a container. Vercel builds the website. `.husky/` holds hooks for staged `app/` changes.
 
 ## Development Commands
@@ -29,6 +30,7 @@ Run Rust commands from the repository root, or enter the relevant crate director
 ```sh
 cargo run --manifest-path api/Cargo.toml
 cargo test --manifest-path api/Cargo.toml --locked
+TEST_REDIS_URL=redis://127.0.0.1:6379/0 cargo test --manifest-path api/Cargo.toml --locked -- --include-ignored
 cargo fmt --manifest-path api/Cargo.toml --check
 cargo clippy --manifest-path api/Cargo.toml --locked --all-targets -- -D warnings
 cargo fmt --manifest-path api/client/Cargo.toml --check
@@ -72,13 +74,13 @@ pnpm build
 - Use Rust 1.97 or later for both edition-2024 crates. Keep both Cargo lockfiles current. CI uses `cargo fmt`, tests, and Clippy with warnings denied.
 - Use Node 22 and pnpm 11.28.5 for `app/`. There is no root `package.json`. Check `app/package.json` for the current Next.js version.
 - `API_URL` (server only) is optional. `NEXT_PUBLIC_SITE_URL` defaults to `https://upayan.dev`. `SKIP_ENV_VALIDATION=true` is reserved for checks.
-- The React Compiler is on. Read zustand state with inline selectors, not `store.use.x()` helpers. Animate only transform, opacity, filter, and clip-path, and respect `prefers-reduced-motion`.
+- The React Compiler is on. Motion is interaction feedback (hover/focus colour, disclosure, lightbox enter) plus the scroll-linked footer wordmark; respect `prefers-reduced-motion`.
 - Keep `api/.env`, Spotify credentials, `SIGNING_KEY`, and GitHub tokens out of commits and browser bundles. Use `api/.env.example` for key names. Set `CORS_ORIGIN` only for direct browser requests.
 - Read `app/node_modules/next/dist/docs/` before changing Next.js behavior, as required by `app/AGENTS.md`.
 
 ## Testing & QA
 
-- API tests are in `api/src/main.rs`. They use local Axum upstreams and real HTTP calls to check partial failures, private-field filtering, signatures, replay rejection, and proxy paths.
+- API tests use local Axum upstreams and real HTTP calls for partial failures, filtering, signatures, replay rejection, and proxy paths. Distributed tests in the PC, store, and DevJourney modules require an isolated `TEST_REDIS_URL` and `--include-ignored`; CI runs them against a pinned Valkey service.
 - Frontend tests use Vitest, jsdom, and Testing Library. Place tests beside source in `__tests__/`. Import Vitest helpers explicitly and assert user-visible behavior.
-- `app/src/test/setup.ts` installs jest-dom matchers and cleanup. Reset singleton Zustand stores between tests. Use `SKIP_ENV_VALIDATION=true` when tests import `@/env` without a URL.
+- `app/src/test/setup.ts` installs jest-dom matchers and cleanup. Use `SKIP_ENV_VALIDATION=true` when tests import `@/env` without a URL.
 - No coverage threshold or end-to-end suite is configured. The PC client has no automated tests. Smoke changed routes and the actual one-shot client when behavior changes.

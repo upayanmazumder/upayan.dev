@@ -76,10 +76,7 @@ export function ProjectLinks({ links, className, context, children }: ProjectLin
           >
             <LinkGlyph href={link.href} className="size-3.5" />
             {link.label}
-            <ArrowUpRight
-              aria-hidden
-              className="size-3 transition-transform duration-300 ease-out-expo group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5 group-focus-visible/link:translate-x-0.5 group-focus-visible/link:-translate-y-0.5"
-            />
+            <ArrowUpRight aria-hidden className="size-3" />
           </SmartLink>
         </li>
       ))}

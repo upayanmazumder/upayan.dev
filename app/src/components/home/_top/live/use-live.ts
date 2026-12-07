@@ -7,15 +7,14 @@ import { isApiError } from '@/api';
 import { LIVE_POLL_MS, liveQuery } from './live-query';
 
 /**
- * Polls the same-origin `/api/live` proxy. Once `started`, the first fetch always runs; after
- * that it polls only while `near` (panel close to the viewport and tab visible) and catches up as
+ * Polls the same-origin `/api/live` proxy. The first fetch always runs; after that it polls only while `near` (panel close to the viewport and tab visible) and catches up as
  * soon as it comes back. Transient failures retry with backoff and keep the last good data on
  * screen. A missing server configuration never retries.
  */
-export function useLive(started: boolean, near: boolean) {
+export function useLive(near: boolean) {
   return useQuery({
     ...liveQuery,
-    enabled: query => started && (near || query.state.data === undefined),
+    enabled: query => near || query.state.data === undefined,
     refetchInterval: query =>
       isApiError(query.state.error) && query.state.error.code === 'NOT_CONFIGURED'
         ? false

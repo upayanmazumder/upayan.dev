@@ -15,7 +15,15 @@ export interface LiveTrack {
 }
 
 export type LiveSpotify =
-  | { state: 'playing'; track: LiveTrack; progressMs: number | null }
+  | {
+      state: 'playing';
+      track: LiveTrack;
+      /** Track position at `measuredAt`. */
+      progressMs: number | null;
+      /** Unix ms when the stats API read the player; progress extrapolates from here. */
+      measuredAt: number;
+    }
+  | { state: 'paused'; track: LiveTrack }
   | { state: 'recent'; track: LiveTrack; playedAt: string | null }
   | { state: 'idle' };
 
@@ -40,6 +48,10 @@ export interface LivePc {
 export interface LiveZed {
   workspace: string;
   file: string;
-  /** Session seconds at `lastSeen`. */
+  /** Session length in seconds at `lastActiveAt`. */
   activeSeconds: number;
+  /** Unix seconds of the last observed editing. */
+  lastActiveAt: number;
+  /** Zed is open on this file right now; false means the fields describe the last session. */
+  active: boolean;
 }

@@ -7,10 +7,10 @@ export interface Day {
 /** Fill per contribution level 0–4. */
 export const LEVEL_CLASS = [
   'bg-surface-2',
-  'bg-teal/25',
-  'bg-teal/45',
-  'bg-teal/70',
-  'bg-teal',
+  'bg-tint/25',
+  'bg-tint/45',
+  'bg-tint/70',
+  'bg-tint',
 ] as const;
 
 export interface CalendarLayout {

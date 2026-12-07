@@ -10,8 +10,6 @@ import {
   type PointerEvent,
 } from 'react';
 
-import { gsap, useGSAP } from '@/lib/gsap';
-
 import { describeDay, layoutCalendar, type Day } from './calendar';
 import { WEEK_GAP as GAP, useFitWeeks } from './use-fit-weeks';
 
@@ -74,14 +72,14 @@ export function Heatmap({ weeks }: HeatmapProps) {
     context.clearRect(0, 0, width, height);
 
     const style = getComputedStyle(canvas);
-    const teal = style.getPropertyValue('--teal').trim();
+    const tint = style.getPropertyValue('--tint').trim();
     const surface = style.getPropertyValue('--surface-2').trim();
     for (let slot = firstSlot; slot < slots.length; slot++) {
       const day = slots[slot];
       if (!day) continue;
       const x = (Math.floor(slot / 7) - start) * (cell + GAP);
       const y = (slot % 7) * (cell + GAP);
-      context.fillStyle = day.level ? teal : surface;
+      context.fillStyle = day.level ? tint : surface;
       context.globalAlpha = day.level ? [1, 0.25, 0.45, 0.7, 1][day.level] : 1;
       context.beginPath();
       context.roundRect(x, y, cell, cell, 2);
@@ -91,7 +89,7 @@ export function Heatmap({ weeks }: HeatmapProps) {
     if (isFocused && activeSlot >= firstSlot) {
       const x = (Math.floor(activeSlot / 7) - start) * (cell + GAP);
       const y = (activeSlot % 7) * (cell + GAP);
-      context.strokeStyle = teal;
+      context.strokeStyle = tint;
       context.lineWidth = 1;
       context.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
     }
@@ -137,24 +135,6 @@ export function Heatmap({ weeks }: HeatmapProps) {
       themeObserver.disconnect();
     };
   }, [pixelRatio]);
-
-  useGSAP(
-    () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const mm = gsap.matchMedia();
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from(canvas, {
-          autoAlpha: 0,
-          duration: 0.55,
-          ease: 'power2.out',
-          scrollTrigger: { trigger: canvas, start: 'top 85%', once: true },
-        });
-      });
-      return () => mm.revert();
-    },
-    { scope: canvasRef }
-  );
 
   const onPointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();

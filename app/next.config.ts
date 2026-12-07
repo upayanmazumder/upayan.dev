@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
     return [
       { source: '/p', destination: '/#projects', permanent: true },
       { source: '/p/:path*', destination: '/#projects', permanent: true },
-      { source: '/contact', destination: '/#elsewhere', permanent: true },
+      { source: '/contact', destination: '/#contact', permanent: true },
     ];
   },
 };

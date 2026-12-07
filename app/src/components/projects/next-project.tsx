@@ -1,49 +1,26 @@
-'use client';
-
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { m } from 'motion/react';
 
+import { Logo } from '@/components/ui/brand-icon';
 import type { FeaturedProject } from '@/data/types';
 
-import { ProjectCover } from './project-cover';
-import { RollingTitle } from './rolling-title';
-import { useFollowPointer } from './use-follow-pointer';
-
-/** Footer card linking to the next case study. A cover preview follows the cursor on hover. */
+/** Footer card linking to the next case study. */
 export function NextProject({ project }: { project: FeaturedProject }) {
-  const { x, y, handlers } = useFollowPointer();
-
   return (
     <Link
       href={`/projects/${project.slug}`}
-      className="group relative block rounded-xl border border-line bg-surface p-6 transition-colors duration-300 hover:border-line-strong md:p-8"
-      {...handlers}
+      className="group flex items-center gap-4 rounded-lg border border-line p-5 transition-colors hover:border-line-strong"
     >
-      <p className="label">Next project</p>
-      <div className="mt-3 flex items-end justify-between gap-6">
-        <div className="flex flex-col gap-2">
-          <RollingTitle
-            as="p"
-            text={project.name}
-            className="font-display text-3xl font-semibold tracking-tight md:text-4xl"
-          />
-          <p className="max-w-md text-sm text-muted-foreground">{project.summary}</p>
-        </div>
-        <ArrowRight
-          aria-hidden
-          className="size-6 shrink-0 text-teal transition-transform duration-300 ease-out-expo group-hover:translate-x-1 group-focus-visible:translate-x-1"
-        />
+      <Logo src={project.image} name={project.name} size={40} className="size-10" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="label">Next project</p>
+        <p className="text-lg font-semibold">{project.name}</p>
+        <p className="text-sm text-muted-foreground">{project.summary}</p>
       </div>
-      <m.span
+      <ArrowRight
         aria-hidden
-        style={{ x, y }}
-        className="pointer-events-none absolute top-0 left-0 z-10 [@media(hover:none)]:hidden"
-      >
-        <span className="block -translate-x-1/2 -translate-y-[110%] overflow-hidden rounded-lg border border-line-strong shadow-2xl shadow-black/60 transition-[clip-path] duration-300 ease-out-expo [clip-path:inset(50%_50%_50%_50%_round_0.5rem)] group-hover:[clip-path:inset(0_0_0_0_round_0.5rem)]">
-          <ProjectCover project={project} size="thumb" className="h-32 w-52" />
-        </span>
-      </m.span>
+        className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+      />
     </Link>
   );
 }

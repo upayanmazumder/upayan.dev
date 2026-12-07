@@ -3,6 +3,7 @@ mod discord;
 mod github;
 mod pc;
 mod spotify;
+mod store;
 
 use std::{
     env,
@@ -24,12 +25,16 @@ use serde_json::{Value, json};
 use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 
+use store::SharedStore;
+
 type CachedValue = Result<Arc<Value>, String>;
 
 struct Cache {
     value: Mutex<Option<(Instant, CachedValue)>>,
     ttl: Duration,
     error_ttl: Duration,
+    shared: Option<SharedStore>,
+    key: &'static str,
 }
 
 impl Cache {
@@ -42,7 +47,15 @@ impl Cache {
             value: Mutex::new(None),
             ttl,
             error_ttl,
+            shared: None,
+            key: "",
         }
+    }
+
+    fn with_store(mut self, key: &'static str, shared: Option<SharedStore>) -> Self {
+        self.key = key;
+        self.shared = shared;
+        self
     }
 
     fn ttl_for(&self, value: &CachedValue) -> Duration {
@@ -59,6 +72,11 @@ impl Cache {
         Fut: Future<Output = Result<T, String>>,
         T: Serialize,
     {
+        if let Some(shared) = &self.shared {
+            return shared
+                .cached(self.key, self.ttl, self.error_ttl, fetch)
+                .await;
+        }
         let mut slot = self.value.lock().await;
         if let Some((at, value)) = slot.as_ref()
             && at.elapsed() < self.ttl_for(value)
@@ -84,6 +102,7 @@ struct AppState {
     spotify_cache: Cache,
     discord_cache: Cache,
     github_cache: Cache,
+    shared: Option<SharedStore>,
 }
 
 type Shared = Arc<AppState>;
@@ -126,7 +145,10 @@ async fn discord_route(State(state): State<Shared>) -> impl IntoResponse {
 
 async fn pc_route(State(state): State<Shared>) -> impl IntoResponse {
     match &state.pc {
-        Some(pc) => (StatusCode::OK, pc::status(State(pc.clone())).await).into_response(),
+        Some(pc) => match pc::status(State(pc.clone())).await {
+            Ok(data) => (StatusCode::OK, data).into_response(),
+            Err(error) => error.into_response(),
+        },
         None => (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(json!({"error":"PC not configured"})),
@@ -156,7 +178,12 @@ async fn stats(State(state): State<Shared>) -> impl IntoResponse {
     let (spotify_data, spotify_error) = split(spotify);
     let (discord_data, discord_error) = split(discord);
     let pc_data = match &state.pc {
-        Some(pc) => pc::status(State(pc.clone())).await.0,
+        Some(pc) => match pc::status(State(pc.clone())).await {
+            Ok(data) => data.0,
+            Err(_) => {
+                json!({"online":false,"lastSeen":null,"stats":null,"error":"PC store unavailable"})
+            }
+        },
         None => json!({"online":false,"lastSeen":null,"stats":null}),
     };
     let status = if failed {
@@ -188,9 +215,48 @@ async fn health() -> Json<Value> {
     Json(json!({ "status": "ok" }))
 }
 
+async fn ready(State(state): State<Shared>) -> impl IntoResponse {
+    if let Some(shared) = &state.shared
+        && shared.ping().await.is_err()
+    {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"error":"shared state unavailable"})),
+        );
+    }
+    (StatusCode::OK, Json(json!({"status":"ready"})))
+}
+
+/// Called only by Traefik ForwardAuth; the public Ingress deliberately has no /internal route.
+async fn ingress_admit(State(state): State<Shared>) -> axum::response::Response {
+    let Some(shared) = &state.shared else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"error":"shared ingress not configured"})),
+        )
+            .into_response();
+    };
+    match shared.admit().await {
+        Ok(0) => StatusCode::NO_CONTENT.into_response(),
+        Ok(delay) => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, delay.div_ceil(1000).to_string())],
+            Json(json!({"error":"API ingress request budget exhausted"})),
+        )
+            .into_response(),
+        Err(_) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"error":"shared ingress unavailable"})),
+        )
+            .into_response(),
+    }
+}
+
 fn router(state: Shared, origin: Option<HeaderValue>) -> Router {
     let mut app = Router::new()
         .route("/health", get(health))
+        .route("/ready", get(ready))
+        .route("/internal/admit", get(ingress_admit))
         .route("/api/stats", get(stats))
         .route("/api/stats/spotify", get(spotify_route))
         .route("/api/stats/discord", get(discord_route))
@@ -206,7 +272,7 @@ fn router(state: Shared, origin: Option<HeaderValue>) -> Router {
         app = app.merge(
             Router::new()
                 .route("/api/pc/report", post(pc::ingest))
-                .layer(DefaultBodyLimit::max(4096))
+                .layer(DefaultBodyLimit::max(pc::MAX_REPORT_BYTES))
                 .with_state(pc.clone()),
         );
     }
@@ -224,6 +290,16 @@ fn router(state: Shared, origin: Option<HeaderValue>) -> Router {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
+    let shared = match env::var("REDIS_URL").ok().filter(|value| !value.is_empty()) {
+        Some(url) => Some(
+            SharedStore::connect(
+                &url,
+                &env::var("REDIS_NAMESPACE").unwrap_or_else(|_| "upayan-v6".to_owned()),
+            )
+            .await?,
+        ),
+        None => None,
+    };
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(8))
         .redirect(reqwest::redirect::Policy::none())
@@ -278,7 +354,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return Err("PC_ID must be 1-64 letters, digits, hyphens, or underscores; SIGNING_KEY needs at least 32 bytes".into());
     } else {
-        Some(Arc::new(pc::Pc::new(pc_id, pc_key)))
+        Some(Arc::new(
+            pc::Pc::new(pc_id, pc_key).with_store(shared.clone()),
+        ))
     };
     let github_user = env::var("GITHUB_USER")
         .ok()
@@ -317,31 +395,49 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !devjourney::valid_repo_part(&owner) || !devjourney::valid_repo_part(&repo) {
         return Err("invalid DevJourney repository owner or name".into());
     }
-    let devjourney = Arc::new(devjourney::DevJourney::new(
-        client,
-        owner,
-        repo,
-        env::var("DEVJOURNEY_GITHUB_TOKEN")
-            .ok()
-            .filter(|token| !token.is_empty()),
-        env::var("DEVJOURNEY_API_BASE").unwrap_or_else(|_| "https://api.github.com".to_owned()),
-    ));
+    let devjourney = Arc::new(
+        devjourney::DevJourney::new(
+            client,
+            owner,
+            repo,
+            env::var("DEVJOURNEY_GITHUB_TOKEN")
+                .ok()
+                .filter(|token| !token.is_empty()),
+            env::var("DEVJOURNEY_API_BASE").unwrap_or_else(|_| "https://api.github.com".to_owned()),
+        )
+        .with_store(shared.clone()),
+    );
     let state = Arc::new(AppState {
         spotify,
         discord,
         github,
         pc,
         devjourney,
-        spotify_cache: Cache::new(Duration::from_secs(10)),
-        discord_cache: Cache::new(Duration::from_secs(15)),
+        spotify_cache: Cache::new(Duration::from_secs(10)).with_store("spotify", shared.clone()),
+        discord_cache: Cache::new(Duration::from_secs(15)).with_store("discord", shared.clone()),
         github_cache: Cache::with_error_ttl(
             Duration::from_secs(6 * 60 * 60),
             Duration::from_secs(60),
-        ),
+        )
+        .with_store("github", shared.clone()),
+        shared,
     });
     let listener = tokio::net::TcpListener::bind(addr).await?;
     println!("stats API listening on {}", listener.local_addr()?);
-    axum::serve(listener, router(state, origin)).await?;
+    #[cfg(unix)]
+    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    let shutdown = async move {
+        #[cfg(unix)]
+        tokio::select! {
+            _ = terminate.recv() => {},
+            _ = tokio::signal::ctrl_c() => {},
+        }
+        #[cfg(not(unix))]
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    axum::serve(listener, router(state, origin))
+        .with_graceful_shutdown(shutdown)
+        .await?;
     Ok(())
 }
 
@@ -386,6 +482,7 @@ mod tests {
         let base = serve(upstream).await;
         let client = reqwest::Client::new();
         let state = Arc::new(AppState {
+            shared: None,
             spotify: Some(spotify::Spotify::new(
                 client.clone(),
                 "id".into(),
@@ -462,6 +559,7 @@ mod tests {
         let base = serve(upstream).await;
         let client = reqwest::Client::new();
         let state = Arc::new(AppState {
+            shared: None,
             spotify: Some(spotify::Spotify::new(
                 client.clone(),
                 "id".into(),
@@ -502,11 +600,107 @@ mod tests {
             .unwrap();
         assert_eq!(spotify_only.status(), StatusCode::BAD_GATEWAY);
     }
+
+    #[tokio::test]
+    async fn spotify_live_refresh_reads_player_each_time_and_top_items_once() {
+        let player_calls = Arc::new(AtomicUsize::new(0));
+        let top_calls = Arc::new(AtomicUsize::new(0));
+        let (player, top) = (player_calls.clone(), top_calls.clone());
+        let upstream = Router::new()
+            .route(
+                "/token",
+                post(|| async { Json(json!({"access_token":"test","expires_in":3600})) }),
+            )
+            .route(
+                "/v1/me/player",
+                get(move || {
+                    let player = player.clone();
+                    async move {
+                        player.fetch_add(1, Ordering::SeqCst);
+                        Json(json!({
+                            "is_playing": true,
+                            "progress_ms": 61_000,
+                            "timestamp": 1,
+                            "currently_playing_type": "track",
+                            "item": {"name": "Song", "duration_ms": 200_000, "artists": [{"name": "Artist"}]}
+                        }))
+                    }
+                }),
+            )
+            .route(
+                "/v1/me/player/recently-played",
+                get(|| async { Json(json!({"items":[]})) }),
+            )
+            .route(
+                "/v1/me/top/{kind}",
+                get(move || {
+                    let top = top.clone();
+                    async move {
+                        top.fetch_add(1, Ordering::SeqCst);
+                        Json(json!({"items":[{"name":"Ranked"}]}))
+                    }
+                }),
+            );
+        let base = serve(upstream).await;
+        let client = reqwest::Client::new();
+        let state = Arc::new(AppState {
+            shared: None,
+            spotify: Some(spotify::Spotify::new(
+                client.clone(),
+                "id".into(),
+                "secret".into(),
+                "refresh".into(),
+                format!("{base}/v1"),
+                format!("{base}/token"),
+            )),
+            discord: None,
+            github: None,
+            pc: None,
+            devjourney: Arc::new(devjourney::DevJourney::new(
+                client.clone(),
+                "owner".into(),
+                "repo".into(),
+                None,
+                base.clone(),
+            )),
+            // No response cache, so every request is a live refresh.
+            spotify_cache: Cache::new(Duration::ZERO),
+            discord_cache: Cache::new(Duration::ZERO),
+            github_cache: Cache::new(Duration::ZERO),
+        });
+        let url = serve(router(state, None)).await;
+        let before = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+        let mut last = Value::Null;
+        for _ in 0..2 {
+            last = client
+                .get(format!("{url}/api/stats/spotify"))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+        }
+        let playback = &last["data"]["playback"];
+        assert_eq!(player_calls.load(Ordering::SeqCst), 2);
+        assert_eq!(top_calls.load(Ordering::SeqCst), 6);
+        assert_eq!(playback["isPlaying"], true);
+        assert_eq!(playback["progress"], 61_000);
+        assert!(playback["fetchedAt"].as_u64().unwrap() >= before);
+        assert_eq!(
+            last["data"]["topTracks"]["short_term"][0]["title"],
+            "Ranked"
+        );
+    }
     #[tokio::test]
     async fn pc_report_requires_signature_and_rejects_replay() {
         use hmac::{Hmac, Mac};
         let client = reqwest::Client::new();
         let state = Arc::new(AppState {
+            shared: None,
             spotify: None,
             discord: None,
             github: None,
@@ -607,6 +801,7 @@ mod tests {
         let base = serve(upstream).await;
         let client = reqwest::Client::new();
         let state = Arc::new(AppState {
+            shared: None,
             spotify: None,
             discord: None,
             github: None,
@@ -659,6 +854,7 @@ mod tests {
 
     fn github_state(github: Option<github::GitHub>) -> Shared {
         Arc::new(AppState {
+            shared: None,
             spotify: None,
             discord: None,
             github,

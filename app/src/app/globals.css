@@ -177,18 +177,25 @@
   }
 }
 
-/* Footer wordmark: `--p` (0 → 1, set by `Wordmark` while scrolling) runs from the footer entering the
-   viewport to the bottom of the page. Each letter starts a little later (`--i`), so they rise in turn.
-   Without JS `--p` is unset and the letters stay in place; reduced motion pins them there too. */
+/* Footer wordmark: `--p` (0 → 1, set by `Wordmark` while scrolling) runs from the wordmark entering
+   the viewport to the bottom of the page. Each letter (`--i`) starts a little later: first it rises
+   in as an outline (`--q`), then a solid fill wipes up through it (`--f`). Without JS `--p` is unset,
+   so the filled wordmark shows in place; reduced motion pins it there too. */
 .wordmark-letter {
-  --q: clamp(0, calc(var(--p, 1) * 1.75 - var(--i) * 0.15), 1);
+  --q: clamp(0, calc((var(--p, 1) - var(--i) * 0.05) / 0.35), 1);
+  --f: clamp(0, calc((var(--p, 1) - 0.4 - var(--i) * 0.05) / 0.35), 1);
   opacity: var(--q);
   transform: translateY(calc((1 - var(--q)) * 70%));
   filter: blur(calc((1 - var(--q)) * 6px));
 }
 
+.wordmark-fill {
+  clip-path: inset(calc((1 - var(--f)) * 100%) 0 0 0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wordmark-letter {
     --q: 1;
+    --f: 1;
   }
 }

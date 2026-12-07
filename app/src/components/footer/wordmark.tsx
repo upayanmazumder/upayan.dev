@@ -7,7 +7,7 @@ import { useInViewport } from '@/hooks/use-active';
 const WORD = 'UPAYAN';
 
 /**
- * Outlined name at the foot of every page. Its letters rise in one by one, tied to scroll position:
+ * Name at the foot of every page. Its letters rise in as outlines and then fill, tied to scroll position:
  * `--p` goes from 0 when the wordmark's top reaches the bottom of the viewport to 1 at the end of
  * the page, so the effect always finishes exactly as the page bottoms out.
  */
@@ -47,10 +47,13 @@ export function Wordmark() {
         {[...WORD].map((letter, i) => (
           <span
             key={i}
-            className="wordmark-letter inline-block"
+            className="wordmark-letter relative inline-block"
             style={{ '--i': i } as CSSProperties}
           >
             {letter}
+            <span className="wordmark-fill absolute inset-0 bg-linear-to-b from-foreground/20 to-foreground/5 bg-clip-text text-transparent [-webkit-text-stroke:0]">
+              {letter}
+            </span>
           </span>
         ))}
       </p>

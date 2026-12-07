@@ -23,7 +23,6 @@ Next.js 16 (App Router) production-ready starter with:
 - **next-themes** — system/light/dark theme switching
 - **TanStack Query v5** — async server state with SSR prefetch support
 - **Axios** — HTTP client with typed error normalisation
-- **Zustand v5** — client state with auto-selector helpers
 - **t3-env + Zod v4** — build-time environment validation
 - **React Hook Form + Zod v4** — type-safe forms via `useZodForm`
 - **Sonner** — themed toast notifications
@@ -61,7 +60,6 @@ src/
   hooks/                # Cross-cutting use* hooks (≥3 consumers or truly shared)
     use-mounted.ts
     use-zod-form.ts     # useZodForm(schema, options) — RHF + zodResolver
-  stores/               # Zustand stores (none at the moment)
   schemas/              # Shared Zod schemas
     common.ts           # emailSchema, paginationSchema, paginatedResponseSchema, …
     index.ts
@@ -176,13 +174,6 @@ Blank lines between each group are auto-inserted — do not add them by hand.
 - Client components use `useQuery`, `useMutation`, `useSuspenseQuery` from `@tanstack/react-query`.
 - The TanStack Query ESLint plugin (`@tanstack/eslint-plugin-query`) enforces exhaustive query keys.
 
-### State Management (Zustand)
-
-- One store per file in `src/stores/`. Use curried `create<State>()` form.
-- Read state with an inline selector: `useStore(state => state.field)`. Do not use `store.use.field()` helpers. The React Compiler does not see them as hooks and can call them conditionally, which breaks hook order.
-- For persisted stores, add `persist()` middleware.
-- Server-side hydration: guard with `useMounted()` or call `store.persist.rehydrate()` as needed.
-
 ### Forms
 
 - Use `useZodForm(schema, options?)` from `@/hooks/use-zod-form` — wires RHF + `zodResolver`.
@@ -242,7 +233,7 @@ Below-the-fold widgets use `NearWidget` to retain server-rendered text and links
 - Setup file: `src/test/setup.ts` — imports jest-dom matchers and registers `afterEach(cleanup)`.
 - Import `describe`, `it`, `expect`, etc. explicitly from `vitest`.
 - Use `@testing-library/react` for component tests; `@testing-library/user-event` for interactions.
-- **What to test:** unit tests for all `lib/`, `api/`, `schemas/`, `utils/`, and `stores/` utilities; component tests for interactive components (state, events, ARIA). Skip pure layout/presentational components.
+- **What to test:** unit tests for all `lib/`, `api/`, `schemas/`, and `utils/` utilities; component tests for interactive components (state, events, ARIA). Skip pure layout/presentational components.
 - Test behaviour, not implementation. Assert roles, labels, and states — not class strings or style values.
 - Set `SKIP_ENV_VALIDATION=true` when running tests that transitively import `@/env` or `@/api/client`.
 

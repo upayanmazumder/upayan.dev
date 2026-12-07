@@ -19,7 +19,7 @@ This repository contains a Rust stats API and the Next.js portfolio website. The
 - `api/src/`: HTTP routes, provider clients, and PC report validation.
 - `api/client/`: Separate Linux reporter crate with its own `Cargo.lock`. It is not part of the API image or a Cargo workspace.
 - `app/src/app/`: App Router pages and root layout.
-- `app/src/api/`, `app/src/components/`, `app/src/lib/`, `app/src/stores/`: Frontend HTTP, UI, shared utilities, and client state.
+- `app/src/api/`, `app/src/components/`, `app/src/lib/`: Frontend HTTP, UI, and shared utilities.
 - `.github/workflows/`: Every PR runs frontend and API checks. Only validated `main` API changes publish a container. Vercel builds the website. `.husky/` holds hooks for staged `app/` changes.
 
 ## Development Commands
@@ -72,7 +72,7 @@ pnpm build
 - Use Rust 1.97 or later for both edition-2024 crates. Keep both Cargo lockfiles current. CI uses `cargo fmt`, tests, and Clippy with warnings denied.
 - Use Node 22 and pnpm 11.28.5 for `app/`. There is no root `package.json`. Check `app/package.json` for the current Next.js version.
 - `API_URL` (server only) is optional. `NEXT_PUBLIC_SITE_URL` defaults to `https://upayan.dev`. `SKIP_ENV_VALIDATION=true` is reserved for checks.
-- The React Compiler is on. Read zustand state with inline selectors, not `store.use.x()` helpers. Motion is interaction feedback (hover/focus colour, disclosure, lightbox enter) plus the scroll-linked footer wordmark; respect `prefers-reduced-motion`.
+- The React Compiler is on. Motion is interaction feedback (hover/focus colour, disclosure, lightbox enter) plus the scroll-linked footer wordmark; respect `prefers-reduced-motion`.
 - Keep `api/.env`, Spotify credentials, `SIGNING_KEY`, and GitHub tokens out of commits and browser bundles. Use `api/.env.example` for key names. Set `CORS_ORIGIN` only for direct browser requests.
 - Read `app/node_modules/next/dist/docs/` before changing Next.js behavior, as required by `app/AGENTS.md`.
 
@@ -80,5 +80,5 @@ pnpm build
 
 - API tests are in `api/src/main.rs`. They use local Axum upstreams and real HTTP calls to check partial failures, private-field filtering, signatures, replay rejection, and proxy paths.
 - Frontend tests use Vitest, jsdom, and Testing Library. Place tests beside source in `__tests__/`. Import Vitest helpers explicitly and assert user-visible behavior.
-- `app/src/test/setup.ts` installs jest-dom matchers and cleanup. Reset singleton Zustand stores between tests. Use `SKIP_ENV_VALIDATION=true` when tests import `@/env` without a URL.
+- `app/src/test/setup.ts` installs jest-dom matchers and cleanup. Use `SKIP_ENV_VALIDATION=true` when tests import `@/env` without a URL.
 - No coverage threshold or end-to-end suite is configured. The PC client has no automated tests. Smoke changed routes and the actual one-shot client when behavior changes.

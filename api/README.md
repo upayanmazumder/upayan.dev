@@ -82,6 +82,15 @@ The timer measures the interval since its first observation of a session. A file
 
 `GET /devjourney` and `GET /devjourney?path=folder%2Ffile.md` preserve the previous website's response shape. The API returns the GitHub contents object or directory array without an envelope. Set `DEVJOURNEY_REPO_OWNER` and `DEVJOURNEY_REPO_NAME` only if the defaults differ. A dedicated `DEVJOURNEY_GITHUB_TOKEN` can increase the rate limit. Do not configure a token that can read private repository content. The public proxy makes every allowed file in that repository accessible to visitors. The proxy rejects traversal and returns fixed error text without upstream response bodies.
 
+The Rust proxy enforces its own upstream quota controls; the website's cache is not a security boundary:
+
+- Successful contents reads are cached for 1 hour. Failures, including missing paths, are cached for 30 seconds. The cache holds at most 64 paths and 16 MiB of response bodies; each upstream response is still limited to 4 MiB.
+- Cache misses are serialized, and concurrent reads of the same path reuse the first result. At most 16 requests can be fetching or waiting for a fetch; excess misses return 503 with `Retry-After: 1`. Fresh cached contents do not wait for this queue.
+- All paths share a rolling 1-hour upstream budget: 30 calls without `DEVJOURNEY_GITHUB_TOKEN`, or 300 with it. Rejected paths and cache hits spend no quota. Every attempted upstream call counts, including errors and requests whose caller disconnects. Exhausting the budget returns 429 with `Retry-After`; cached contents remain available.
+- GitHub 403/429 responses pause all further cache misses for at least 60 seconds. A longer `Retry-After` or an exhausted `X-RateLimit-Reset` extends the pause. An otherwise successful response that exhausts GitHub quota also starts that pause. Other upstream failures except 404 pause misses for 30 seconds. During a pause, uncached reads return 503 with the remaining `Retry-After`, without calling GitHub.
+
+These controls live in memory and reset when the API restarts. They are per process: when deploying multiple replicas or sharing a GitHub token/egress IP with other services, enforce an additional shared request budget at ingress. A visitor can exhaust this route's deliberately small miss budget, but cannot make a single process spend the entire GitHub allowance. No database or frontend changes are required.
+
 ### GitHub contributions
 
 Create a GitHub classic token with the `read:user` scope. Set `GITHUB_TOKEN` to that token. Set `GITHUB_USER` only if the login differs from `upayanmazumder`. The service queries the GraphQL `contributionsCollection` for the last year.

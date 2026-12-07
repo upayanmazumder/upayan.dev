@@ -80,7 +80,7 @@ export function CertificatesGallery() {
                 <span className="font-mono text-xs text-muted-foreground">{list.length}</span>
               </h2>
             )}
-            <ul className="columns-1 gap-4 sm:columns-2 md:columns-3">
+            <ul className="columns-1 gap-4 sm:columns-2 md:columns-3 xl:columns-4">
               {list.map(cert => (
                 <li key={cert.slug} className="mb-4 break-inside-avoid">
                   <button

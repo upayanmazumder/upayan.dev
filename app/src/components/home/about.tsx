@@ -6,8 +6,8 @@ const FIGURE = /(\d[\d.,]*[KMB]?\+)/;
 
 export function About() {
   return (
-    <Section id="about" label="About">
-      <ul className="flex flex-col gap-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
+    <Section id="about" title="About">
+      <ul className="flex flex-col gap-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground lg:text-base">
         {profile.about.map(line => (
           <li
             key={line}

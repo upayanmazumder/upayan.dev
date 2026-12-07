@@ -3,9 +3,42 @@ use serde_json::Value;
 use std::{
     collections::BTreeMap,
     sync::Arc,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::Mutex;
+
+/// Top artists and tracks change slowly; refreshing them hourly keeps each live refresh to the two
+/// player endpoints instead of eight calls, which stays well inside Spotify's rate limit.
+const TOP_TTL: Duration = Duration::from_secs(60 * 60);
+/// Retry sooner when some top ranges failed.
+const TOP_RETRY: Duration = Duration::from_secs(5 * 60);
+
+const TOP_PATHS: [(&str, &str); 6] = [
+    (
+        "topArtistsShortTerm",
+        "me/top/artists?time_range=short_term&limit=10",
+    ),
+    (
+        "topTracksShortTerm",
+        "me/top/tracks?time_range=short_term&limit=10",
+    ),
+    (
+        "topArtistsMediumTerm",
+        "me/top/artists?time_range=medium_term&limit=10",
+    ),
+    (
+        "topTracksMediumTerm",
+        "me/top/tracks?time_range=medium_term&limit=10",
+    ),
+    (
+        "topArtistsLongTerm",
+        "me/top/artists?time_range=long_term&limit=10",
+    ),
+    (
+        "topTracksLongTerm",
+        "me/top/tracks?time_range=long_term&limit=10",
+    ),
+];
 
 pub struct Spotify {
     client: reqwest::Client,
@@ -15,6 +48,7 @@ pub struct Spotify {
     api_base: String,
     token_url: String,
     token: Arc<Mutex<Option<CachedToken>>>,
+    top: Mutex<Option<(Instant, Arc<TopItems>)>>,
 }
 
 struct CachedToken {
@@ -22,13 +56,20 @@ struct CachedToken {
     expires_at: Instant,
 }
 
+#[derive(Default)]
+struct TopItems {
+    artists: Arc<BTreeMap<String, Vec<Artist>>>,
+    tracks: Arc<BTreeMap<String, Vec<Track>>>,
+    errors: BTreeMap<String, String>,
+}
+
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SpotifyStats {
     pub playback: Option<Playback>,
     pub recent: Option<Vec<RecentTrack>>,
-    pub top_artists: BTreeMap<String, Vec<Artist>>,
-    pub top_tracks: BTreeMap<String, Vec<Track>>,
+    pub top_artists: Arc<BTreeMap<String, Vec<Artist>>>,
+    pub top_tracks: Arc<BTreeMap<String, Vec<Track>>>,
     pub errors: BTreeMap<String, String>,
 }
 
@@ -37,14 +78,19 @@ pub struct SpotifyStats {
 pub struct Playback {
     pub is_playing: bool,
     pub item_type: Option<String>,
+    /// Spotify's own timestamp: when the playback state last changed, not when it was read.
     pub timestamp: Option<i64>,
+    /// Position in the track when this API read the player, at `fetched_at`.
     pub progress: Option<u64>,
+    /// Unix milliseconds when this API read the player. Clients extrapolate `progress` from it,
+    /// so cached copies of this payload still place the progress bar correctly.
+    pub fetched_at: u64,
     pub track: Option<Track>,
     pub shuffle: Option<bool>,
     pub repeat: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
     pub title: Option<String>,
@@ -62,11 +108,20 @@ pub struct RecentTrack {
     pub track: Track,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Artist {
     pub name: Option<String>,
     pub image: Option<String>,
     pub url: Option<String>,
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .try_into()
+        .unwrap_or(u64::MAX)
 }
 
 impl Spotify {
@@ -86,6 +141,7 @@ impl Spotify {
             api_base,
             token_url,
             token: Arc::new(Mutex::new(None)),
+            top: Mutex::new(None),
         }
     }
 
@@ -157,82 +213,109 @@ impl Spotify {
 
     pub async fn fetch(&self) -> Result<SpotifyStats, String> {
         let token = self.access_token().await?;
-        let paths = [
-            ("playback", "me/player"),
-            ("current", "me/player/currently-playing"),
-            ("recent", "me/player/recently-played?limit=10"),
-            (
-                "topArtistsShortTerm",
-                "me/top/artists?time_range=short_term&limit=10",
-            ),
-            (
-                "topTracksShortTerm",
-                "me/top/tracks?time_range=short_term&limit=10",
-            ),
-            (
-                "topArtistsMediumTerm",
-                "me/top/artists?time_range=medium_term&limit=10",
-            ),
-            (
-                "topTracksMediumTerm",
-                "me/top/tracks?time_range=medium_term&limit=10",
-            ),
-            (
-                "topArtistsLongTerm",
-                "me/top/artists?time_range=long_term&limit=10",
-            ),
-            (
-                "topTracksLongTerm",
-                "me/top/tracks?time_range=long_term&limit=10",
-            ),
-        ];
+        // `me/player` carries everything `me/player/currently-playing` does plus shuffle and repeat.
+        let (player, recent, top) = tokio::join!(
+            async {
+                let result = self.get(&token, "me/player").await;
+                (result, now_ms())
+            },
+            self.get(&token, "me/player/recently-played?limit=10"),
+            self.top(&token),
+        );
+        let (player, fetched_at) = player;
+        let mut stats = SpotifyStats {
+            top_artists: top.artists.clone(),
+            top_tracks: top.tracks.clone(),
+            errors: top.errors.clone(),
+            ..SpotifyStats::default()
+        };
+        match player {
+            Err(message) => {
+                stats.errors.insert("playback".into(), message);
+            }
+            // 204: no active device. Report "not playing" rather than nothing.
+            Ok(state) => stats.playback = Some(playback(state.as_ref(), fetched_at)),
+        }
+        match recent {
+            Err(message) => {
+                stats.errors.insert("recent".into(), message);
+            }
+            Ok(value) => {
+                stats.recent = Some(
+                    value
+                        .as_ref()
+                        .map(items)
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|entry| {
+                            entry
+                                .get("track")
+                                .filter(|track| track.is_object())
+                                .map(|track| RecentTrack {
+                                    played_at: string(entry, "played_at"),
+                                    track: track_summary(track),
+                                })
+                        })
+                        .collect(),
+                );
+            }
+        }
+        if stats.playback.is_none()
+            && stats.recent.is_none()
+            && stats.top_artists.is_empty()
+            && stats.top_tracks.is_empty()
+        {
+            return Err("Spotify endpoints unavailable".into());
+        }
+        Ok(stats)
+    }
+
+    /// Top artists and tracks, refreshed at most hourly. A range that fails keeps its previous
+    /// items, so one bad refresh does not blank the lists.
+    async fn top(&self, token: &str) -> Arc<TopItems> {
+        let mut slot = self.top.lock().await;
+        if let Some((at, items)) = slot.as_ref() {
+            let ttl = if items.errors.is_empty() {
+                TOP_TTL
+            } else {
+                TOP_RETRY
+            };
+            if at.elapsed() < ttl {
+                return items.clone();
+            }
+        }
         let results = tokio::join!(
-            self.get(&token, paths[0].1),
-            self.get(&token, paths[1].1),
-            self.get(&token, paths[2].1),
-            self.get(&token, paths[3].1),
-            self.get(&token, paths[4].1),
-            self.get(&token, paths[5].1),
-            self.get(&token, paths[6].1),
-            self.get(&token, paths[7].1),
-            self.get(&token, paths[8].1),
+            self.get(token, TOP_PATHS[0].1),
+            self.get(token, TOP_PATHS[1].1),
+            self.get(token, TOP_PATHS[2].1),
+            self.get(token, TOP_PATHS[3].1),
+            self.get(token, TOP_PATHS[4].1),
+            self.get(token, TOP_PATHS[5].1),
         );
         let results = [
-            results.0, results.1, results.2, results.3, results.4, results.5, results.6, results.7,
-            results.8,
+            results.0, results.1, results.2, results.3, results.4, results.5,
         ];
-        let mut stats = SpotifyStats::default();
-        let mut playback_state = None;
-        let mut current = None;
-        for ((key, _), result) in paths.iter().zip(results) {
+        let previous = slot.as_ref().map(|(_, items)| items.clone());
+        let mut artists = previous
+            .as_ref()
+            .map(|items| items.artists.as_ref().clone())
+            .unwrap_or_default();
+        let mut tracks = previous
+            .as_ref()
+            .map(|items| items.tracks.as_ref().clone())
+            .unwrap_or_default();
+        let mut errors = BTreeMap::new();
+        for ((key, _), result) in TOP_PATHS.iter().zip(results) {
             match result {
                 Err(message) => {
-                    stats.errors.insert((*key).into(), message);
+                    errors.insert((*key).to_owned(), message);
                 }
-                Ok(None) => {}
-                Ok(Some(value)) => match *key {
-                    "playback" => playback_state = Some(value),
-                    "current" => current = Some(value),
-                    "recent" => {
-                        stats.recent = Some(
-                            items(&value)
-                                .iter()
-                                .filter_map(|entry| {
-                                    entry.get("track").filter(|track| track.is_object()).map(
-                                        |track| RecentTrack {
-                                            played_at: string(entry, "played_at"),
-                                            track: track_summary(track),
-                                        },
-                                    )
-                                })
-                                .collect(),
-                        )
-                    }
-                    key if key.starts_with("topArtists") => {
-                        stats.top_artists.insert(
+                Ok(value) => {
+                    let list = value.as_ref().map(items).unwrap_or_default();
+                    if key.starts_with("topArtists") {
+                        artists.insert(
                             range(key).into(),
-                            items(&value)
-                                .iter()
+                            list.iter()
                                 .map(|artist| Artist {
                                     name: string(artist, "name"),
                                     image: artist
@@ -244,46 +327,44 @@ impl Spotify {
                                 })
                                 .collect(),
                         );
+                    } else {
+                        tracks.insert(range(key).into(), list.iter().map(track_summary).collect());
                     }
-                    key if key.starts_with("topTracks") => {
-                        stats.top_tracks.insert(
-                            range(key).into(),
-                            items(&value).iter().map(track_summary).collect(),
-                        );
-                    }
-                    _ => {}
-                },
+                }
             }
         }
-        if !stats.errors.contains_key("current") {
-            let state = playback_state.as_ref();
-            let playing = current.as_ref();
-            stats.playback = Some(Playback {
-                is_playing: playing
-                    .and_then(|v| v.get("is_playing"))
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                item_type: playing.and_then(|v| string(v, "currently_playing_type")),
-                timestamp: playing
-                    .and_then(|v| v.get("timestamp"))
-                    .and_then(Value::as_i64),
-                progress: playing
-                    .and_then(|v| v.get("progress_ms"))
-                    .and_then(Value::as_u64),
-                track: playing
-                    .and_then(|v| v.get("item"))
-                    .filter(|v| v.is_object())
-                    .map(track_summary),
-                shuffle: state
-                    .and_then(|v| v.get("shuffle_state"))
-                    .and_then(Value::as_bool),
-                repeat: state.and_then(|v| string(v, "repeat_state")),
-            });
-        }
-        if stats.errors.len() == paths.len() {
-            return Err("Spotify endpoints unavailable".into());
-        }
-        Ok(stats)
+        let items = Arc::new(TopItems {
+            artists: Arc::new(artists),
+            tracks: Arc::new(tracks),
+            errors,
+        });
+        *slot = Some((Instant::now(), items.clone()));
+        items
+    }
+}
+
+fn playback(state: Option<&Value>, fetched_at: u64) -> Playback {
+    Playback {
+        is_playing: state
+            .and_then(|v| v.get("is_playing"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        item_type: state.and_then(|v| string(v, "currently_playing_type")),
+        timestamp: state
+            .and_then(|v| v.get("timestamp"))
+            .and_then(Value::as_i64),
+        progress: state
+            .and_then(|v| v.get("progress_ms"))
+            .and_then(Value::as_u64),
+        fetched_at,
+        track: state
+            .and_then(|v| v.get("item"))
+            .filter(|v| v.is_object())
+            .map(track_summary),
+        shuffle: state
+            .and_then(|v| v.get("shuffle_state"))
+            .and_then(Value::as_bool),
+        repeat: state.and_then(|v| string(v, "repeat_state")),
     }
 }
 

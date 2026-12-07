@@ -502,6 +502,100 @@ mod tests {
             .unwrap();
         assert_eq!(spotify_only.status(), StatusCode::BAD_GATEWAY);
     }
+
+    #[tokio::test]
+    async fn spotify_live_refresh_reads_player_each_time_and_top_items_once() {
+        let player_calls = Arc::new(AtomicUsize::new(0));
+        let top_calls = Arc::new(AtomicUsize::new(0));
+        let (player, top) = (player_calls.clone(), top_calls.clone());
+        let upstream = Router::new()
+            .route(
+                "/token",
+                post(|| async { Json(json!({"access_token":"test","expires_in":3600})) }),
+            )
+            .route(
+                "/v1/me/player",
+                get(move || {
+                    let player = player.clone();
+                    async move {
+                        player.fetch_add(1, Ordering::SeqCst);
+                        Json(json!({
+                            "is_playing": true,
+                            "progress_ms": 61_000,
+                            "timestamp": 1,
+                            "currently_playing_type": "track",
+                            "item": {"name": "Song", "duration_ms": 200_000, "artists": [{"name": "Artist"}]}
+                        }))
+                    }
+                }),
+            )
+            .route(
+                "/v1/me/player/recently-played",
+                get(|| async { Json(json!({"items":[]})) }),
+            )
+            .route(
+                "/v1/me/top/{kind}",
+                get(move || {
+                    let top = top.clone();
+                    async move {
+                        top.fetch_add(1, Ordering::SeqCst);
+                        Json(json!({"items":[{"name":"Ranked"}]}))
+                    }
+                }),
+            );
+        let base = serve(upstream).await;
+        let client = reqwest::Client::new();
+        let state = Arc::new(AppState {
+            spotify: Some(spotify::Spotify::new(
+                client.clone(),
+                "id".into(),
+                "secret".into(),
+                "refresh".into(),
+                format!("{base}/v1"),
+                format!("{base}/token"),
+            )),
+            discord: None,
+            github: None,
+            pc: None,
+            devjourney: Arc::new(devjourney::DevJourney::new(
+                client.clone(),
+                "owner".into(),
+                "repo".into(),
+                None,
+                base.clone(),
+            )),
+            // No response cache, so every request is a live refresh.
+            spotify_cache: Cache::new(Duration::ZERO),
+            discord_cache: Cache::new(Duration::ZERO),
+            github_cache: Cache::new(Duration::ZERO),
+        });
+        let url = serve(router(state, None)).await;
+        let before = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+        let mut last = Value::Null;
+        for _ in 0..2 {
+            last = client
+                .get(format!("{url}/api/stats/spotify"))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+        }
+        let playback = &last["data"]["playback"];
+        assert_eq!(player_calls.load(Ordering::SeqCst), 2);
+        assert_eq!(top_calls.load(Ordering::SeqCst), 6);
+        assert_eq!(playback["isPlaying"], true);
+        assert_eq!(playback["progress"], 61_000);
+        assert!(playback["fetchedAt"].as_u64().unwrap() >= before);
+        assert_eq!(
+            last["data"]["topTracks"]["short_term"][0]["title"],
+            "Ranked"
+        );
+    }
     #[tokio::test]
     async fn pc_report_requires_signature_and_rejects_replay() {
         use hmac::{Hmac, Mac};

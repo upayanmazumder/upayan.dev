@@ -99,6 +99,10 @@ impl Pc {
 
 pub type SharedPc = Arc<Pc>;
 
+/// The client reports every 10 seconds; four missed reports mean the PC is off or asleep. A longer
+/// window kept showing CPU, RAM, and editor activity for minutes after the machine went away.
+const ONLINE_WINDOW_SECONDS: u64 = 45;
+
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -172,7 +176,7 @@ pub async fn status(State(pc): State<SharedPc>) -> Json<Value> {
     let last = pc.last.lock().await;
     match last.as_ref() {
         Some(report) => Json(json!({
-            "online": now().saturating_sub(report.received_at) <= 180,
+            "online": now().saturating_sub(report.received_at) <= ONLINE_WINDOW_SECONDS,
             "lastSeen": report.received_at,
             "stats": report.data
         })),

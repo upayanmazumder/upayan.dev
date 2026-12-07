@@ -6,7 +6,7 @@ This standalone Rust service reads Spotify Web API data and Discord presence thr
 
 1. Serve Spotify playback and Discord presence with isolated provider clients.
 2. Serve current Spotify playback, recent tracks, and top artists and tracks for three time ranges. Serve Discord status, public user details, active clients, activities, and linked Spotify presence.
-3. Keep credentials on the server. Limit public output to display fields. Cache Spotify for 10 seconds, Discord for 15 seconds, and GitHub contributions for 6 hours.
+3. Keep credentials on the server. Limit public output to display fields. Cache Spotify playback and recent tracks for 10 seconds, Spotify top items for 1 hour (5 minutes after a failed range), Discord for 15 seconds, and GitHub contributions for 6 hours.
 4. Return each provider independently. Do not hide failed provider requests as an offline or empty state.
 5. Accept only the selected PC health metrics through signed reports. Run the Linux client from a timer, not a resident daemon.
 6. Preserve the previous website's `/devjourney?path=...` contract.
@@ -68,7 +68,7 @@ Unit=upayan-pc.service
 WantedBy=timers.target
 ```
 
-Run `systemctl --user daemon-reload`, then `systemctl --user enable --now upayan-pc.timer`. The service stores only the latest report in memory. A restart clears it. `online` becomes false after 180 seconds without a report. Signatures cover the timestamp, PC ID, and exact JSON body. The server rejects stale or repeated timestamps within the current process lifetime. Synchronize the PC clock. Do not expose port 8080 without a TLS proxy.
+Run `systemctl --user daemon-reload`, then `systemctl --user enable --now upayan-pc.timer`. The service stores only the latest report in memory. A restart clears it. `online` becomes false after 45 seconds without a report. Signatures cover the timestamp, PC ID, and exact JSON body. The server rejects stale or repeated timestamps within the current process lifetime. Synchronize the PC clock. Do not expose port 8080 without a TLS proxy.
 
 To publish Zed activity, set `ZED_PUBLIC_WORKSPACES` in the client environment. Give it an absolute directory. The directory covers itself and every workspace below it. Separate multiple directories with colons. For example, set `ZED_PUBLIC_WORKSPACES=/home/user/dev/personal` in `~/.config/upayan-pc.env`.
 
@@ -113,7 +113,7 @@ The service caches a successful calendar for 6 hours. Concurrent requests share 
 
 Unavailable providers return `null` data with an error. An individual provider route returns 502 for an upstream failure or 503 for missing configuration. The combined route returns 502 when no configured provider succeeds and PC reporting is disabled. A partial result returns 200 with the failed provider in `errors`. Spotify also reports per-endpoint errors within its data when some Spotify requests fail. These errors use fixed messages. They never contain provider response bodies or credentials.
 
-Playback can be absent while rankings and recent tracks remain available. Time ranges are `short_term` (about four weeks), `medium_term` (about six months), and `long_term` (about one year). The service requests at most ten entries per list. External API access requires outbound HTTPS.
+Playback can be absent while rankings and recent tracks remain available. `playback.progress` is the track position when this service read the player, and `playback.fetchedAt` is that moment in Unix milliseconds; clients add the time since `fetchedAt` to show live progress from a cached payload. `playback.timestamp` is Spotify's last state change, not the read time. Time ranges are `short_term` (about four weeks), `medium_term` (about six months), and `long_term` (about one year). The service requests at most ten entries per list. External API access requires outbound HTTPS.
 
 ## Website use
 

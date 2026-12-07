@@ -287,6 +287,32 @@ fn router(state: Shared, origin: Option<HeaderValue>) -> Router {
     app
 }
 
+/// Upstream base URL from `var`, or `default`. Requests carry credentials (Spotify and GitHub
+/// tokens) and account IDs, so an override must use HTTPS; plain HTTP is only for loopback tests.
+fn upstream_base(var: &str, default: &str) -> Result<String, String> {
+    match env::var(var) {
+        Ok(value) => check_upstream(var, value),
+        Err(_) => Ok(default.to_owned()),
+    }
+}
+
+fn check_upstream(var: &str, value: String) -> Result<String, String> {
+    let url = reqwest::Url::parse(&value).map_err(|_| format!("{var} must be a valid URL"))?;
+    let loopback = match url.host_str() {
+        Some("localhost") => true,
+        Some(host) => host
+            .trim_matches(['[', ']'])
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback()),
+        None => false,
+    };
+    match url.scheme() {
+        "https" if url.host_str().is_some() => Ok(value),
+        "http" if loopback => Ok(value),
+        _ => Err(format!("{var} must use HTTPS except for a loopback host")),
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
@@ -320,10 +346,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             id,
             secret,
             refresh,
-            env::var("SPOTIFY_API_BASE")
-                .unwrap_or_else(|_| "https://api.spotify.com/v1".to_owned()),
-            env::var("SPOTIFY_TOKEN_URL")
-                .unwrap_or_else(|_| "https://accounts.spotify.com/api/token".to_owned()),
+            upstream_base("SPOTIFY_API_BASE", "https://api.spotify.com/v1")?,
+            upstream_base(
+                "SPOTIFY_TOKEN_URL",
+                "https://accounts.spotify.com/api/token",
+            )?,
         ))
     };
     let discord_id = env::var("DISCORD_USER_ID").ok().filter(|id| !id.is_empty());
@@ -333,14 +360,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return Err("DISCORD_USER_ID must contain only digits".into());
     }
-    let discord = discord_id.map(|id| {
-        discord::Discord::new(
-            client.clone(),
-            id,
-            env::var("DISCORD_API_BASE")
-                .unwrap_or_else(|_| "https://api.lanyard.rest/v1".to_owned()),
-        )
-    });
+    let discord_base = upstream_base("DISCORD_API_BASE", "https://api.lanyard.rest/v1")?;
+    let discord = discord_id.map(|id| discord::Discord::new(client.clone(), id, discord_base));
     let pc_id = env::var("PC_ID").unwrap_or_else(|_| "main".to_owned());
     let pc_key = env::var("SIGNING_KEY").unwrap_or_default();
     let pc = if pc_key.is_empty() {
@@ -365,17 +386,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !github::valid_login(&github_user) {
         return Err("GITHUB_USER must be 1-39 letters, digits, or hyphens".into());
     }
+    let github_base = upstream_base("GITHUB_API_BASE", "https://api.github.com")?;
     let github = env::var("GITHUB_TOKEN")
         .ok()
         .filter(|token| !token.is_empty())
-        .map(|token| {
-            github::GitHub::new(
-                client.clone(),
-                github_user,
-                token,
-                env::var("GITHUB_API_BASE").unwrap_or_else(|_| "https://api.github.com".to_owned()),
-            )
-        });
+        .map(|token| github::GitHub::new(client.clone(), github_user, token, github_base));
     if spotify.is_none() && discord.is_none() && github.is_none() && pc.is_none() {
         return Err("configure Spotify, Discord, GitHub contributions, or PC reporting".into());
     }
@@ -403,7 +418,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             env::var("DEVJOURNEY_GITHUB_TOKEN")
                 .ok()
                 .filter(|token| !token.is_empty()),
-            env::var("DEVJOURNEY_API_BASE").unwrap_or_else(|_| "https://api.github.com".to_owned()),
+            upstream_base("DEVJOURNEY_API_BASE", "https://api.github.com")?,
         )
         .with_store(shared.clone()),
     );
@@ -446,6 +461,19 @@ mod tests {
     use super::*;
     use axum::routing::post;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn upstream_overrides_require_https_off_loopback() {
+        let check = |value: &str| check_upstream("X", value.to_owned()).is_ok();
+        assert!(check("https://api.lanyard.rest/v1"));
+        assert!(check("http://127.0.0.1:9000"));
+        assert!(check("http://[::1]:9000"));
+        assert!(check("http://localhost:9000/v1"));
+        assert!(!check("http://api.lanyard.rest/v1"));
+        assert!(!check("http://127.0.0.1.example.com"));
+        assert!(!check("ftp://127.0.0.1"));
+        assert!(!check("not a url"));
+    }
 
     async fn serve(app: Router) -> String {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

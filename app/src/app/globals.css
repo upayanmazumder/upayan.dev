@@ -176,3 +176,30 @@
     transition: none;
   }
 }
+
+/* Footer wordmark: letters rise in, staggered, as the wordmark scrolls into view. Scroll-driven, so
+   it needs no JS; browsers without view timelines and reduced-motion users get the static wordmark. */
+@keyframes wordmark-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .wordmark {
+      view-timeline-name: --wordmark;
+    }
+
+    .wordmark-letter {
+      animation: wordmark-rise linear both;
+      animation-timeline: --wordmark;
+      animation-range: entry calc(var(--i) * 7%) entry calc(65% + var(--i) * 7%);
+    }
+  }
+}

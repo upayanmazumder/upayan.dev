@@ -20,24 +20,30 @@ export function Wordmark() {
     const el = ref.current;
     if (!el || !near) return;
     let frame = 0;
-    const update = () => {
-      frame = 0;
+    let shown = -1;
+    let target = 0;
+    // The drawn progress eases toward the scroll position, so the letters trail the scroll slowly.
+    const tick = () => {
+      shown = shown < 0 ? target : shown + (target - shown) * 0.045;
+      if (Math.abs(target - shown) < 0.001) shown = target;
+      el.style.setProperty('--p', shown.toFixed(4));
+      frame = shown === target ? 0 : requestAnimationFrame(tick);
+    };
+    const measure = () => {
       const root = document.documentElement;
       const start = el.getBoundingClientRect().top + window.scrollY - window.innerHeight;
       const end = root.scrollHeight - window.innerHeight;
       const progress = end > start ? (window.scrollY - start) / (end - start) : 1;
-      el.style.setProperty('--p', String(Math.min(1, Math.max(0, progress))));
+      target = Math.min(1, Math.max(0, progress));
+      if (!frame) frame = requestAnimationFrame(tick);
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
+    measure();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
     };
   }, [near]);
 

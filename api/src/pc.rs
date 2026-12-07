@@ -264,7 +264,8 @@ pub async fn ingest(
     if mac.verify_slice(&signature).is_err() {
         return unauthorized();
     }
-    let Ok(report) = serde_json::from_slice::<Report>(&body) else {
+    // Keep JSON decoding after authentication of the original signed bytes.
+    let Ok(Json(report)) = Json::<Report>::from_bytes(&body) else {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({"error":"invalid report"})),

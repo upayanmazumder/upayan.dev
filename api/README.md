@@ -106,6 +106,32 @@ The Rust proxy enforces its own upstream quota controls; the website's cache is 
 
 With `REDIS_URL`, these budgets, cache entries, and cooldowns are cluster-wide and survive API restarts. Without it they are per process and reset on restart. Sharing a GitHub token or egress IP with other services still requires accounting for those consumers separately. Ingress admission bounds traffic before it reaches upstream providers; it is separate from the much smaller upstream cache-miss budget. A visitor can exhaust this route's deliberately small miss budget, but cannot multiply it by selecting different API replicas.
 
+#### Push-driven invalidation
+
+Set `DEVJOURNEY_WEBHOOK_SECRET` to a separate random secret of at least 32 bytes on every API replica. Do not reuse the PC signing key or a GitHub token. Without this setting, the webhook returns 503 and normal cache expiry remains available.
+
+After deploying the API:
+
+1. Keep the production ingress's existing `/devjourney` prefix route and admission controls.
+2. Open **Settings → Webhooks → Add webhook** in the configured DevJourney repository.
+3. Set the payload URL to `https://api.upayan.dev/devjourney/webhook`.
+4. Select `application/json` as the content type.
+5. Enter the same value as `DEVJOURNEY_WEBHOOK_SECRET` in the secret field.
+6. Keep SSL verification enabled.
+7. Select only **Just the push event**.
+8. Save the webhook and check that its initial `ping` delivery returns 204.
+9. Push to the default branch and refresh the website.
+
+The handler verifies `X-Hub-Signature-256` against the original request bytes using constant-time HMAC-SHA256 verification. It checks the configured repository and the push payload's default branch. Other branches, deleted branches, and unsupported events do not invalidate contents.
+
+An accepted push clears all cached directories, files, and missing-path responses for that repository. Redis performs the removal atomically across replicas and revokes the active fetch lease. Standalone mode advances a cache generation. An already-running read can finish with its original response, but cannot restore invalidated contents. Refreshes still read GitHub's current default branch rather than a commit supplied by the event.
+
+Invalidation never resets upstream request counts, cooldowns, fencing sequences, ingress limits, or another repository's cache. At most 1024 authenticated payload digests are retained for up to 24 hours. Duplicate payloads inside that retained window do not clear newly refreshed contents.
+
+The endpoint accepts bodies up to 1 MiB. It returns 204 for accepted pushes, duplicates, and valid pings, 202 for ignored events, 401 for invalid signatures, 400 for malformed payloads, and 403 for a different repository. Larger bodies return 413. A coordinator failure returns 503 without local invalidation or fallback. Monitor GitHub's recent deliveries and redeliver failed events after recovery. Normal cache expiry remains the fallback for missed or oversized deliveries.
+
+References: [GitHub signature validation](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries), [webhook delivery practices](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks), and [failed deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries).
+
 ### GitHub contributions
 
 Create a GitHub classic token with the `read:user` scope. Set `GITHUB_TOKEN` to that token. Set `GITHUB_USER` only if the login differs from `upayanmazumder`. The service queries the GraphQL `contributionsCollection` for the last year.
@@ -133,6 +159,7 @@ The service caches a successful calendar for 6 hours. Concurrent requests share 
 | `GET /api/stats/pc` | `{ "online": false, "lastSeen": null, "stats": null }` before the first report. When enabled, `stats.zed` contains a workspace, file, `active_seconds`, `last_active_at`, `is_active`, and an optional GitHub `repo` slug. |
 | `POST /api/pc/report` | Requires `X-PC-ID`, `X-Timestamp`, and `X-Signature`. Returns 202 after a valid report. The body must not exceed 4096 bytes. The route and handler enforce this limit before deserialization and return 413 for larger reports. The handler verifies the original bytes before Axum decodes the JSON, then checks the report fields. |
 | `GET /devjourney?path=...` | Raw GitHub contents JSON for the configured repository. |
+| `POST /devjourney/webhook` | Authenticated GitHub push invalidation. Requires `DEVJOURNEY_WEBHOOK_SECRET` and `X-Hub-Signature-256`. Returns 204 after invalidation or a duplicate delivery. |
 | `GET /api/github/contributions` | `{ "user": ..., "total": 0, "weeks": [{ "days": [{ "date": ..., "count": 0, "level": 0 }] }], "fetched_at": ... }`. |
 
 Unavailable providers return `null` data with an error. An individual provider route returns 502 for an upstream failure or 503 for missing configuration. The combined route returns 502 when no configured provider succeeds and PC reporting is disabled. A partial result returns 200 with the failed provider in `errors`. Spotify also reports per-endpoint errors within its data when some Spotify requests fail. These errors use fixed messages. They never contain provider response bodies or credentials.
@@ -142,6 +169,8 @@ Playback can be absent while rankings and recent tracks remain available. `playb
 ## Website use
 
 The `app/` website reads this API on its server only. Set `API_URL` in the website deployment to this service's base URL. The browser polls the website route `/api/live`, which calls `/api/stats` and returns only display fields. The home page reads `/api/github/contributions` with a 6-hour revalidate. The `/devjourney` pages call `/devjourney?path=...`. Without `API_URL`, those sections show an unavailable state. Never send Spotify credentials or the signing key to the website client.
+
+The Rust proxy owns DevJourney's persistent contents cache. The website fetches these responses with `cache: 'no-store'` and only deduplicates reads within one render. Refreshed proxy data appears on the next page request without another hourly Next.js cache. A configured push webhook invalidates the proxy cache without waiting for its one-hour TTL. Without a successful delivery, normal expiry still applies. Upstream quota exhaustion or a cooldown can delay the next fetch even after invalidation.
 
 ## Deploy and check
 

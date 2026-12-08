@@ -19,6 +19,7 @@ use crate::store::SharedStore;
 use shared::{Admission, LEASE_TTL, POLL, SharedCache, Unavailable};
 
 mod shared;
+pub(crate) mod webhook;
 
 const CACHE_TTL: Duration = Duration::from_secs(3600);
 const ERROR_TTL: Duration = Duration::from_secs(30);
@@ -28,10 +29,14 @@ const MAX_CACHE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_PENDING: usize = 16;
 const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
+const INVALIDATION_TTL: Duration = Duration::from_secs(24 * 60 * 60);
+const MAX_DELIVERIES: usize = 1024;
 
 pub struct DevJourney {
     client: reqwest::Client,
     repo_url: String,
+    repository: String,
+    webhook: Option<webhook::Config>,
     token: Option<String>,
     state: Mutex<ProxyState>,
     // Serialize cache misses so duplicate reads share their result and a throttling response stops
@@ -51,6 +56,8 @@ struct ProxyState {
     cache_bytes: usize,
     calls: VecDeque<Instant>,
     cooldown: Option<(Instant, Duration)>,
+    generation: u64,
+    deliveries: VecDeque<(String, Instant)>,
 }
 
 struct CacheEntry {
@@ -203,6 +210,8 @@ impl DevJourney {
     ) -> Self {
         Self {
             client,
+            repository: format!("{owner}/{repo}"),
+            webhook: None,
             scope: format!(
                 "devjourney:{}/{}",
                 utf8_percent_encode(&owner, NON_ALPHANUMERIC),
@@ -227,6 +236,37 @@ impl DevJourney {
     pub fn with_store(mut self, store: Option<SharedStore>) -> Self {
         self.shared = store.map(|store| SharedCache::new(store, &self.scope));
         self
+    }
+
+    pub fn with_webhook(mut self, secret: Option<String>) -> Result<Self, &'static str> {
+        self.webhook = secret.map(webhook::Config::new).transpose()?;
+        Ok(self)
+    }
+
+    async fn invalidate(&self, delivery: &str) -> Result<bool, Unavailable> {
+        if let Some(shared) = &self.shared {
+            return shared.invalidate(delivery).await;
+        }
+        let mut state = self.state.lock().await;
+        let now = Instant::now();
+        while state
+            .deliveries
+            .front()
+            .is_some_and(|(_, at)| now.duration_since(*at) >= INVALIDATION_TTL)
+        {
+            state.deliveries.pop_front();
+        }
+        if state.deliveries.iter().any(|(seen, _)| seen == delivery) {
+            return Ok(false);
+        }
+        if state.deliveries.len() >= MAX_DELIVERIES {
+            state.deliveries.pop_front();
+        }
+        state.deliveries.push_back((delivery.to_owned(), now));
+        state.generation = state.generation.wrapping_add(1);
+        state.cache.clear();
+        state.cache_bytes = 0;
+        Ok(true)
     }
 
     fn url(&self, path: Option<&str>) -> Result<String, &'static str> {
@@ -269,20 +309,23 @@ impl DevJourney {
             return busy();
         };
         let _gate = self.fetch_gate.lock().await;
-        {
+        let generation = {
             let mut state = self.state.lock().await;
             if let Some(reply) = state.ready(&path, budget) {
                 return reply;
             }
             // Reserve quota before network I/O. Cancellation never refunds an attempted request.
             state.calls.push_back(Instant::now());
-        }
+            state.generation
+        };
         let (reply, cooldown) = self.fetch(url).await;
         let mut state = self.state.lock().await;
         if let Some(delay) = cooldown {
             state.cooldown = Some((Instant::now(), delay));
         }
-        state.insert(path, reply.clone());
+        if generation == state.generation {
+            state.insert(path, reply.clone());
+        }
         reply
     }
 

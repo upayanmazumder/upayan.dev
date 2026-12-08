@@ -29,14 +29,12 @@ export type Contents =
   | { status: 'dir'; entries: RepoEntry[] }
   | { status: 'file'; file: RepoFile };
 
-const REVALIDATE_SECONDS = 3600;
-
-/** Reads a repo path through the Rust DevJourney proxy. Cached per request and revalidated hourly. */
+/** The Rust proxy owns the shared TTL. React only deduplicates reads within this render. */
 export const getContents = cache(async (path: string): Promise<Contents> => {
   const result = await statsApi.get('/devjourney', {
     schema: responseSchema,
     params: { path },
-    cache: { revalidate: REVALIDATE_SECONDS },
+    cache: 'no-store',
   });
   if (!result.ok) {
     // The proxy answers 400 for malformed paths and forwards GitHub's 404.

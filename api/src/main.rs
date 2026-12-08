@@ -266,6 +266,11 @@ fn router(state: Shared, origin: Option<HeaderValue>) -> Router {
     app = app.merge(
         Router::new()
             .route("/devjourney", get(devjourney::proxy))
+            .route(
+                "/devjourney/webhook",
+                post(devjourney::webhook::receive)
+                    .layer(DefaultBodyLimit::max(devjourney::webhook::MAX_BODY_BYTES)),
+            )
             .with_state(state.devjourney.clone()),
     );
     if let Some(pc) = &state.pc {
@@ -420,7 +425,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .filter(|token| !token.is_empty()),
             upstream_base("DEVJOURNEY_API_BASE", "https://api.github.com")?,
         )
-        .with_store(shared.clone()),
+        .with_store(shared.clone())
+        .with_webhook(
+            env::var("DEVJOURNEY_WEBHOOK_SECRET")
+                .ok()
+                .filter(|secret| !secret.is_empty()),
+        )?,
     );
     let state = Arc::new(AppState {
         spotify,
@@ -1088,5 +1098,92 @@ mod tests {
         assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
         let body: Value = response.json().await.unwrap();
         assert_eq!(body, json!({"error":"GitHub query failed"}));
+    }
+
+    #[tokio::test]
+    async fn devjourney_webhook_refreshes_contents_through_the_public_router() {
+        use hmac::{Hmac, Mac};
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
+        let upstream = serve(Router::new().route(
+            "/repos/owner/repo/contents",
+            get(move || {
+                let revision = count.fetch_add(1, Ordering::SeqCst);
+                async move { Json(json!({"revision": revision})) }
+            }),
+        ))
+        .await;
+        let client = reqwest::Client::new();
+        let secret = "a".repeat(32);
+        let state = Arc::new(AppState {
+            spotify: None,
+            discord: None,
+            github: None,
+            pc: None,
+            devjourney: Arc::new(
+                devjourney::DevJourney::new(
+                    client.clone(),
+                    "owner".into(),
+                    "repo".into(),
+                    None,
+                    upstream,
+                )
+                .with_webhook(Some(secret.clone()))
+                .unwrap(),
+            ),
+            spotify_cache: Cache::new(Duration::from_secs(10)),
+            discord_cache: Cache::new(Duration::from_secs(15)),
+            github_cache: Cache::new(Duration::from_secs(3600)),
+            shared: None,
+        });
+        let url = serve(router(state, None)).await;
+        for _ in 0..2 {
+            let cached: Value = client
+                .get(format!("{url}/devjourney"))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert_eq!(cached["revision"], 0);
+        }
+        let body = json!({
+            "ref": "refs/heads/main",
+            "deleted": false,
+            "repository": {"full_name": "owner/repo", "default_branch": "main"}
+        })
+        .to_string();
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(body.as_bytes());
+        let signature = format!("sha256={}", hex::encode(mac.finalize().into_bytes()));
+        let response = client
+            .post(format!("{url}/devjourney/webhook"))
+            .header("x-github-event", "push")
+            .header("x-hub-signature-256", signature)
+            .body(body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let fresh: Value = client
+            .get(format!("{url}/devjourney"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(fresh["revision"], 1);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        let oversized = client
+            .post(format!("{url}/devjourney/webhook"))
+            .body(vec![b' '; devjourney::webhook::MAX_BODY_BYTES + 1])
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(oversized.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 }

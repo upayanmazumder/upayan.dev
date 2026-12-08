@@ -2,7 +2,8 @@
 //! rolling-hour GitHub budget, one cooldown and one fenced fetch lease per configured repository.
 
 use super::{
-    BUDGET_WINDOW, CACHE_TTL, FETCH_TIMEOUT, MAX_CACHE_BYTES, MAX_ENTRIES, ProxyReply, entry_ttl,
+    BUDGET_WINDOW, CACHE_TTL, FETCH_TIMEOUT, INVALIDATION_TTL, MAX_CACHE_BYTES, MAX_DELIVERIES,
+    MAX_ENTRIES, ProxyReply, entry_ttl,
 };
 use crate::store::SharedStore;
 use axum::{body::Bytes, http::StatusCode};
@@ -21,6 +22,7 @@ const MAX_MILLIS: u64 = 1 << 53;
 
 static ADMIT: LazyLock<Script> = LazyLock::new(|| Script::new(include_str!("admit.lua")));
 static PUBLISH: LazyLock<Script> = LazyLock::new(|| Script::new(include_str!("publish.lua")));
+static INVALIDATE: LazyLock<Script> = LazyLock::new(|| Script::new(include_str!("invalidate.lua")));
 
 pub(super) struct SharedCache {
     pub(super) store: SharedStore,
@@ -35,6 +37,7 @@ pub(super) struct Keys {
     pub(super) calls: String,
     pub(super) lease: String,
     pub(super) fence: String,
+    pub(super) deliveries: String,
 }
 
 pub(super) enum Admission {
@@ -48,6 +51,7 @@ pub(super) enum Admission {
 
 /// The configured coordinator failed or timed out. Callers answer 503 and never fall back to
 /// per-process state, which would multiply the budget by the replica count.
+#[derive(Debug)]
 pub(super) struct Unavailable;
 
 impl From<Unavailable> for ProxyReply {
@@ -72,6 +76,7 @@ impl SharedCache {
             calls: key("calls"),
             lease: key("lease"),
             fence: key("fence"),
+            deliveries: key("deliveries"),
         };
         Self { store, keys }
     }
@@ -154,6 +159,26 @@ impl SharedCache {
             .arg(MAX_CACHE_BYTES)
             .arg(millis(CACHE_TTL));
         self.invoke::<i64>(&invocation).await.map(|_| ())
+    }
+
+    /// Records one authenticated push and drops the shared contents and fetch lease, so every
+    /// replica refetches. `delivery` is the hex SHA-256 of the signed raw body, never an unsigned
+    /// header. A delivery already recorded in the window returns `false` and changes nothing.
+    pub(super) async fn invalidate(&self, delivery: &str) -> Result<bool, Unavailable> {
+        let keys = &self.keys;
+        let mut invocation = INVALIDATE.prepare_invoke();
+        invocation
+            .key(&keys.body)
+            .key(&keys.meta)
+            .key(&keys.order)
+            .key(&keys.lease)
+            .key(&keys.deliveries)
+            .arg(delivery)
+            .arg(millis(INVALIDATION_TTL))
+            .arg(MAX_DELIVERIES);
+        self.invoke::<i64>(&invocation)
+            .await
+            .map(|applied| applied == 1)
     }
 
     async fn invoke<T: FromRedisValue>(

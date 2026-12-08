@@ -55,28 +55,46 @@ struct Repository {
     default_branch: Option<String>,
 }
 
+struct AuthenticatedBody<'a>(&'a [u8]);
+
+impl<'a> AuthenticatedBody<'a> {
+    fn verify(proxy: &DevJourney, headers: &HeaderMap, body: &'a [u8]) -> Result<Self, StatusCode> {
+        if body.len() > MAX_BODY_BYTES {
+            return Err(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        let config = proxy
+            .webhook
+            .as_ref()
+            .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+        let signature = headers
+            .get("x-hub-signature-256")
+            .and_then(|value| value.to_str().ok())
+            .ok_or(StatusCode::UNAUTHORIZED)?;
+        if !signature_matches(&config.secret, signature, body) {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        Ok(Self(body))
+    }
+
+    fn parse(self) -> Result<Hook, serde_json::Error> {
+        // Only authenticated, bounded bytes reach the fixed envelope schema.
+        let mut decoder = serde_json::Deserializer::from_slice(self.0);
+        let hook = Hook::deserialize(&mut decoder)?;
+        decoder.end()?;
+        Ok(hook)
+    }
+}
+
 pub async fn receive(
     State(proxy): State<Arc<DevJourney>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if body.len() > MAX_BODY_BYTES {
-        return respond(StatusCode::PAYLOAD_TOO_LARGE);
-    }
-    let Some(config) = proxy.webhook.as_ref() else {
-        return respond(StatusCode::SERVICE_UNAVAILABLE);
+    let authenticated = match AuthenticatedBody::verify(&proxy, &headers, &body) {
+        Ok(authenticated) => authenticated,
+        Err(status) => return respond(status),
     };
-    let Some(signature) = headers
-        .get("x-hub-signature-256")
-        .and_then(|value| value.to_str().ok())
-    else {
-        return respond(StatusCode::UNAUTHORIZED);
-    };
-    if !signature_matches(&config.secret, signature, &body) {
-        return respond(StatusCode::UNAUTHORIZED);
-    }
-    // Authenticate the exact bytes first: a malformed payload cannot be probed without the key.
-    let Ok(hook) = serde_json::from_slice::<Hook>(&body) else {
+    let Ok(hook) = authenticated.parse() else {
         return respond(StatusCode::BAD_REQUEST);
     };
     let Some(full_name) = hook

@@ -704,3 +704,49 @@ async fn handler_rejects_oversized_signed_payloads_without_a_route_limit() {
     assert_eq!(status_of(&client, &root_url).await, StatusCode::OK);
     assert_eq!(root.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn signed_trailing_json_is_rejected_without_invalidating_contents() {
+    let (upstream, root, _, _) = contents_upstream();
+    let url = service(upstream, Some(SECRET)).await;
+    let client = reqwest::Client::new();
+    let root_url = format!("{url}/devjourney");
+    assert_eq!(status_of(&client, &root_url).await, StatusCode::OK);
+    let mut body = matching_push();
+    body.extend_from_slice(b" {}");
+    let response = signed_push(&client, &url, &body).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_no_store(&response);
+    assert_eq!(status_of(&client, &root_url).await, StatusCode::OK);
+    assert_eq!(root.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn github_extra_fields_are_accepted_by_the_fixed_envelope_schema() {
+    let (upstream, root, _, _) = contents_upstream();
+    let url = service(upstream, Some(SECRET)).await;
+    let client = reqwest::Client::new();
+    let root_url = format!("{url}/devjourney");
+    assert_eq!(status_of(&client, &root_url).await, StatusCode::OK);
+    let body = serde_json::to_vec(&json!({
+        "ref": "refs/heads/main",
+        "deleted": false,
+        "before": "0000000000000000000000000000000000000000",
+        "after": "1111111111111111111111111111111111111111",
+        "repository": {
+            "full_name": "owner/repo",
+            "default_branch": "main",
+            "owner": {"login": "owner"},
+            "private": false
+        },
+        "sender": {"login": "owner"},
+        "commits": [{"message": "Update coursework", "added": ["R/README.md"]}]
+    }))
+    .unwrap();
+    let response = signed_push(&client, &url, &body).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_no_store(&response);
+    let fresh = client.get(&root_url).send().await.unwrap();
+    assert_eq!(fresh.json::<Value>().await.unwrap()["revision"], 1);
+    assert_eq!(root.load(Ordering::SeqCst), 2);
+}

@@ -2,18 +2,17 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Security updates apply to v6 releases. Versions earlier than v6.0.0 are no longer supported.
+Upgrade to v6.0.0 or a newer v6 release.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| latest  | :white_check_mark: |
-| < 5.0.0 | :x:                |
+| Version | Security updates |
+| ------- | ---------------- |
+| 6.x     | Supported        |
+| < 6.0.0 | Not supported    |
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Report vulnerabilities through [GitHub private vulnerability reporting](https://github.com/upayanmazumder/upayan.dev/security/advisories/new).
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Include the affected version, reproduction steps, and potential impact.
+Do not disclose vulnerabilities in public issues or pull requests.

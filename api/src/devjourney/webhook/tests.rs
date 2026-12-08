@@ -669,3 +669,38 @@ async fn invalidation_preserves_the_upstream_cooldown() {
     );
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn handler_rejects_oversized_signed_payloads_without_a_route_limit() {
+    let (upstream, root, _, _) = contents_upstream();
+    let base = serve(upstream).await;
+    let state = Arc::new(
+        DevJourney::new(
+            reqwest::Client::new(),
+            "owner".into(),
+            "repo".into(),
+            None,
+            base,
+        )
+        .with_webhook(Some(SECRET.into()))
+        .unwrap(),
+    );
+    let url = serve(
+        Router::new()
+            .route("/devjourney", get(proxy))
+            .route("/devjourney/webhook", post(receive))
+            .layer(DefaultBodyLimit::disable())
+            .with_state(state),
+    )
+    .await;
+    let client = reqwest::Client::new();
+    let root_url = format!("{url}/devjourney");
+    assert_eq!(status_of(&client, &root_url).await, StatusCode::OK);
+    let mut body = matching_push();
+    body.resize(MAX_BODY_BYTES + 1, b' ');
+    let response = signed_push(&client, &url, &body).await;
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_no_store(&response);
+    assert_eq!(status_of(&client, &root_url).await, StatusCode::OK);
+    assert_eq!(root.load(Ordering::SeqCst), 1);
+}

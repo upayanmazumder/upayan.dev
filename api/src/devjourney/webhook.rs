@@ -60,6 +60,9 @@ pub async fn receive(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if body.len() > MAX_BODY_BYTES {
+        return respond(StatusCode::PAYLOAD_TOO_LARGE);
+    }
     let Some(config) = proxy.webhook.as_ref() else {
         return respond(StatusCode::SERVICE_UNAVAILABLE);
     };

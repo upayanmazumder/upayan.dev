@@ -143,6 +143,8 @@ Playback can be absent while rankings and recent tracks remain available. `playb
 
 The `app/` website reads this API on its server only. Set `API_URL` in the website deployment to this service's base URL. The browser polls the website route `/api/live`, which calls `/api/stats` and returns only display fields. The home page reads `/api/github/contributions` with a 6-hour revalidate. The `/devjourney` pages call `/devjourney?path=...`. Without `API_URL`, those sections show an unavailable state. Never send Spotify credentials or the signing key to the website client.
 
+The Rust proxy owns DevJourney's persistent contents cache. The website fetches these responses with `cache: 'no-store'` and only deduplicates reads within one render. Refreshed proxy data appears on the next page request without another hourly Next.js cache. Repository changes can still take up to 1 hour to reach the proxy. Upstream quota exhaustion returns an unavailable state until its `Retry-After` period ends.
+
 ## Deploy and check
 
 ```sh

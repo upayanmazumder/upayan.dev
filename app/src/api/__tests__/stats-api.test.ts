@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as z from 'zod';
 
 import { createStatsApi, statsUrl } from '../stats-api';
@@ -23,6 +23,121 @@ describe('statsUrl', () => {
 });
 
 describe('createStatsApi', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('does not fetch for an already-aborted caller', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const result = await createStatsApi('https://host', fetchImpl).get('/x', {
+      schema,
+      cache: 'no-store',
+      signal: AbortSignal.abort(),
+    });
+    expect(result).toEqual({ ok: false, reason: 'network' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('stops without retrying when the caller aborts during fetch', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_url, init) => {
+      const { promise, reject } = Promise.withResolvers<Response>();
+      init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true });
+      return promise;
+    });
+    const result = createStatsApi('https://host', fetchImpl).get('/x', {
+      schema,
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    controller.abort();
+    expect(await result).toEqual({ ok: false, reason: 'network' });
+    await vi.runAllTimersAsync();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('classifies caller cancellation during body reading as network, not shape', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const reading = Promise.withResolvers<void>();
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+      const response = json({ value: 7 });
+      vi.spyOn(response, 'json').mockImplementation(() => {
+        const { promise, reject } = Promise.withResolvers<unknown>();
+        init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true });
+        reading.resolve();
+        return promise;
+      });
+      return response;
+    });
+    const result = createStatsApi('https://host', fetchImpl).get('/x', {
+      schema,
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    await reading.promise;
+    controller.abort();
+    expect(await result).toEqual({ ok: false, reason: 'network' });
+    await vi.runAllTimersAsync();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('clears an aborted retry delay without starting another fetch', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json({}, 503));
+    const result = createStatsApi('https://host', fetchImpl).get('/x', {
+      schema,
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBe(1);
+    controller.abort();
+    expect(await result).toEqual({ ok: false, reason: 'network' });
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['fetch', 'body'] as const)('retains timeout retries during %s', async stage => {
+    vi.useFakeTimers();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms);
+      return controller.signal;
+    });
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_url, init) => {
+      const { promise, reject } = Promise.withResolvers<Response>();
+      if (stage === 'fetch') {
+        init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true });
+        return promise;
+      }
+      const response = json({ value: 7 });
+      vi.spyOn(response, 'json').mockImplementation(() => {
+        const body = Promise.withResolvers<unknown>();
+        init!.signal!.addEventListener('abort', () => body.reject(init!.signal!.reason), {
+          once: true,
+        });
+        return body.promise;
+      });
+      return Promise.resolve(response);
+    });
+    const result = createStatsApi('https://host', fetchImpl).get('/x', {
+      schema,
+      cache: 'no-store',
+      timeoutMs: 10,
+      retries: 1,
+    });
+    await vi.runAllTimersAsync();
+    expect(await result).toEqual({ ok: false, reason: 'timeout' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it('reports missing configuration without calling fetch', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     const result = await createStatsApi(undefined, fetchImpl).get('/x', {

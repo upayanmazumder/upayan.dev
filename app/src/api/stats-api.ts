@@ -20,6 +20,7 @@ export interface StatsGetOptions<S extends ZodType> {
   cache: Cache;
   /** Per-attempt timeout. */
   timeoutMs?: number;
+  signal?: AbortSignal;
   /** Extra attempts after a network error, timeout, or 502/503/504. */
   retries?: number;
   /** Statuses whose body is still usable, e.g. the combined route's partial 502. */
@@ -43,9 +44,17 @@ export function statsUrl(base: string, path: string, params?: Record<string, str
   return url;
 }
 
-function sleep(ms: number): Promise<void> {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  setTimeout(resolve, ms);
+function sleep(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const finish = (completed: boolean) => {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+    resolve(completed);
+  };
+  const abort = () => finish(false);
+  const timer = setTimeout(() => finish(true), ms);
+  signal?.addEventListener('abort', abort, { once: true });
   return promise;
 }
 
@@ -62,10 +71,12 @@ export function createStatsApi(baseUrl: string | undefined, fetchImpl?: typeof f
       params,
       cache,
       timeoutMs = DEFAULT_TIMEOUT_MS,
+      signal,
       retries = 1,
       acceptStatus,
     }: StatsGetOptions<S>
   ): Promise<StatsResult<ZodOutput<S>>> {
+    if (signal?.aborted) return { ok: false, reason: 'network' };
     if (!baseUrl) return { ok: false, reason: 'config' };
     const url = statsUrl(baseUrl, path, params);
     const init: RequestInit & { next?: { revalidate: number } } = {
@@ -77,20 +88,27 @@ export function createStatsApi(baseUrl: string | undefined, fetchImpl?: typeof f
 
     let failure: StatsFailure = { reason: 'network' };
     for (let attempt = 0; attempt <= retries; attempt++) {
-      if (attempt > 0) await sleep(BACKOFF_MS[attempt - 1] ?? BACKOFF_MS.at(-1)!);
+      if (signal?.aborted) return { ok: false, reason: 'network' };
+      if (attempt > 0 && !(await sleep(BACKOFF_MS[attempt - 1] ?? BACKOFF_MS.at(-1)!, signal))) {
+        return { ok: false, reason: 'network' };
+      }
+      const timeoutSignal = AbortSignal.timeout(timeoutMs);
       let response: Response;
       try {
         response = await (fetchImpl ?? fetch)(url, {
           ...init,
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
         });
       } catch (error) {
+        if (signal?.aborted) return { ok: false, reason: 'network' };
         failure = {
           reason:
             error instanceof DOMException && error.name === 'TimeoutError' ? 'timeout' : 'network',
         };
         continue;
       }
+
+      if (signal?.aborted) return { ok: false, reason: 'network' };
 
       if (!response.ok && !acceptStatus?.(response.status)) {
         failure = { reason: 'status', status: response.status };
@@ -99,6 +117,11 @@ export function createStatsApi(baseUrl: string | undefined, fetchImpl?: typeof f
       }
 
       const body: unknown = await response.json().catch(() => undefined);
+      if (signal?.aborted) return { ok: false, reason: 'network' };
+      if (timeoutSignal.aborted) {
+        failure = { reason: 'timeout' };
+        continue;
+      }
       const parsed = schema.safeParse(body);
       // A wrong shape will not fix itself on retry.
       if (!parsed.success) return { ok: false, reason: 'shape' };

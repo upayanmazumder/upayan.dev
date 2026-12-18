@@ -92,9 +92,10 @@ export function createStatsApi(baseUrl: string | undefined, fetchImpl?: typeof f
       if (attempt > 0 && !(await sleep(BACKOFF_MS[attempt - 1] ?? BACKOFF_MS.at(-1)!, signal))) {
         return { ok: false, reason: 'network' };
       }
-      const timeoutSignal = AbortSignal.timeout(timeoutMs);
+      let timeoutSignal: AbortSignal;
       let response: Response;
       try {
+        timeoutSignal = AbortSignal.timeout(timeoutMs);
         response = await (fetchImpl ?? fetch)(url, {
           ...init,
           signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,

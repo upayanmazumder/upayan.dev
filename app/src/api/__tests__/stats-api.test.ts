@@ -104,6 +104,23 @@ describe('createStatsApi', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it.each([-1, NaN, Infinity])(
+    'returns the existing failure for invalid timeout %s',
+    async timeoutMs => {
+      vi.useFakeTimers();
+      const fetchImpl = vi.fn<typeof fetch>();
+      const result = createStatsApi('https://host', fetchImpl).get('/x', {
+        schema,
+        cache: 'no-store',
+        timeoutMs,
+        retries: 1,
+      });
+      await vi.runAllTimersAsync();
+      expect(await result).toEqual({ ok: false, reason: 'network' });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  );
+
   it.each(['fetch', 'body'] as const)('retains timeout retries during %s', async stage => {
     vi.useFakeTimers();
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {

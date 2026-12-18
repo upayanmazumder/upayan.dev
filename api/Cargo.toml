@@ -3,6 +3,9 @@ name = "upayan-stats-api"
 version = "6.0.0"
 edition = "2024"
 
+[profile.release]
+strip = "symbols"
+
 [dependencies]
 axum = "0.8"
 dotenvy = "0.15"

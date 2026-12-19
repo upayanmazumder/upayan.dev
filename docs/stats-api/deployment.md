@@ -17,6 +17,31 @@ Build the included Dockerfile from `api/` with `docker build -t upayan-stats-api
 
 ## Production
 
-The API is deployed through the `upayan-api` ArgoCD application in its own namespace at `https://api.upayan.dev`. Manifests live in `upayanmazumder/cluster` under `k8s/apps/upayan-api`. The scale-out manifests require a replica-safe build: the API workflow can publish immutable `v6-<commit>` tags through `workflow_dispatch` on branch `v6`, without changing production's `latest` tag. The cluster pins the selected release instead of following `latest`.
+The `upayan-api` ArgoCD application serves `https://api.upayan.dev` from its own namespace.
+This repository owns the [workload manifests](../../k8s/apps/upayan-api/kustomization.yaml) on `main`.
+The `upayanmazumder/cluster` repository holds only the Application, AppProject, and shared Image Updater registration.
+
+The API workflow publishes a tested image and promotes the current release to the `main` image tag.
+Image Updater resolves that tag and commits its digest to this repository's Kustomization as `noodle-cluster`.
+It uses the account SSH credential `argocd/git-creds-noodle`.
+The bot needs Write access and an explicit exception to `main` protection.
+Human changes still require PRs and the `frontend`, `api-checks`, and `deployment` checks.
+Changes confined to `k8s/` do not rebuild the API image. This prevents a digest-update loop.
+
+Both Secret manifests remain SOPS-encrypted with the existing operator and cluster age recipients.
+Use `sops k8s/apps/upayan-api/secrets.sops.yaml` or `sops k8s/apps/upayan-api/state-secrets.sops.yaml` for rotations.
+Never commit a decrypted Secret or private age key.
+ArgoCD uses the existing KSOPS generator and cluster decryption key.
+
+Deployment CI validates encrypted values and renders resources without private keys.
+Run the same checks locally with Python, PyYAML, kubectl, and kubeconform:
+
+```sh
+python3 scripts/check-deployment.py /tmp/upayan-api.yaml
+kubeconform -strict -summary -ignore-missing-schemas /tmp/upayan-api.yaml
+```
+
+Publish the workload source before merging the cluster Application change.
+The migration preserves resource names, the image digest, and persistent storage.
 
 The manifests run at least 3 API replicas (HPA range 3–5), use shared Valkey state and ForwardAuth admission, and stage the store, API, autoscaler, and ingress through ArgoCD sync waves. The website remains on Vercel at `https://upayan.dev` with `API_URL=https://api.upayan.dev`. Point the PC reporter at that same API URL. The retired `upayan-v5` namespace does not serve the API.

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 
 import { DISCORD_STATUS } from './discord-status';
 import { useLive } from './use-live';
+import { ZED_ACTIVITY_LABELS } from './zed-labels';
 
 /** One-line live summary under the hero: Discord status, the playing track, the open file. */
 export function PresenceLine({ className }: { className?: string }) {
@@ -41,7 +42,14 @@ export function PresenceLine({ className }: { className?: string }) {
   }
   const pc = data?.pc;
   if (pc?.zed?.active) {
-    segments.push({ key: 'zed', node: <span className="truncate">Editing {pc.zed.file}</span> });
+    segments.push({
+      key: 'zed',
+      node: (
+        <span className="truncate">
+          {Object.hasOwn(ZED_ACTIVITY_LABELS, pc.zed.file) ? pc.zed.file : `Editing ${pc.zed.file}`}
+        </span>
+      ),
+    });
   }
 
   return (

@@ -172,20 +172,23 @@ async fn github_route(State(state): State<Shared>) -> axum::response::Response {
 }
 
 async fn stats(State(state): State<Shared>) -> impl IntoResponse {
-    let (spotify, discord) = tokio::join!(spotify_data(&state), discord_data(&state));
+    let pc_snapshot = async {
+        match &state.pc {
+            Some(pc) => match pc::status(State(pc.clone())).await {
+                Ok(data) => data.0,
+                Err(_) => {
+                    json!({"online":false,"lastSeen":null,"stats":null,"error":"PC store unavailable"})
+                }
+            },
+            None => json!({"online":false,"lastSeen":null,"stats":null}),
+        }
+    };
+    let (spotify, discord, pc_data) =
+        tokio::join!(spotify_data(&state), discord_data(&state), pc_snapshot);
     let failed =
         !matches!(spotify, Some(Ok(_))) && !matches!(discord, Some(Ok(_))) && state.pc.is_none();
     let (spotify_data, spotify_error) = split(spotify);
     let (discord_data, discord_error) = split(discord);
-    let pc_data = match &state.pc {
-        Some(pc) => match pc::status(State(pc.clone())).await {
-            Ok(data) => data.0,
-            Err(_) => {
-                json!({"online":false,"lastSeen":null,"stats":null,"error":"PC store unavailable"})
-            }
-        },
-        None => json!({"online":false,"lastSeen":null,"stats":null}),
-    };
     let status = if failed {
         StatusCode::BAD_GATEWAY
     } else {

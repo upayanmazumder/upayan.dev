@@ -21,10 +21,11 @@ const fail = (status: number, body: ErrorBody) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': NO_STORE } });
 
 /** Proxies the Rust stats API so the browser never talks to it directly. */
-export async function GET(): Promise<NextResponse<LiveResponse | ErrorBody>> {
+export async function GET(request: Request): Promise<NextResponse<LiveResponse | ErrorBody>> {
   const result = await statsApi.get('/api/stats', {
     schema: statsSchema,
     cache: 'no-store',
+    signal: request.signal,
     // Upstream answers 502 with per-provider nulls when every provider failed; that body is usable.
     acceptStatus: status => status === 502,
   });

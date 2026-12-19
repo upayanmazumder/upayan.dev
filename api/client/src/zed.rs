@@ -57,9 +57,20 @@ fn safe_name(path: &str) -> Option<String> {
 /// Shown instead of a file name while the git diff view is the active tab.
 pub const REVIEWING_CHANGES: &str = "Reviewing changes";
 
-/// Shown when the newest workspace has no active file or diff tab (nothing open, or focus
-/// in a terminal or agent panel). Zed saves no tab for these, so there is no file to name.
+/// Shown while a markdown preview is the active tab. It has no editor row, so no file name.
+pub const PREVIEWING_MARKDOWN: &str = "Previewing markdown";
+
+/// Shown when the newest workspace has no tab Zed saved (a freshly opened folder), or its
+/// active tab is a kind this client does not name.
 pub const BROWSING_PROJECT: &str = "Browsing project";
+
+fn label_for_kind(kind: Option<&str>) -> &'static str {
+    match kind {
+        Some("ProjectDiff" | "UnstagedDiff" | "StagedDiff") => REVIEWING_CHANGES,
+        Some("MarkdownPreviewView") => PREVIEWING_MARKDOWN,
+        _ => BROWSING_PROJECT,
+    }
+}
 
 fn detect_github_repo(dir: &Path) -> Option<String> {
     let git_entry = dir.join(".git");
@@ -198,18 +209,9 @@ fn sample_inner(
     let workspace_name = safe_name(&workspace)?;
     let repo = detect_github_repo(Path::new(&workspace));
     let Some(path) = path else {
-        let diff = matches!(
-            kind.as_deref(),
-            Some("ProjectDiff" | "UnstagedDiff" | "StagedDiff")
-        );
         return Some(Observation {
             workspace: workspace_name,
-            file: if diff {
-                REVIEWING_CHANGES
-            } else {
-                BROWSING_PROJECT
-            }
-            .to_owned(),
+            file: label_for_kind(kind.as_deref()).to_owned(),
             repo,
         });
     };
@@ -347,11 +349,32 @@ mod tests {
             .execute("INSERT INTO panes VALUES (1, 1, 1)", [])
             .unwrap();
         assert_eq!(sample_inner(&connection, 1000, &allowed, true), browsing);
-        // An active tab that is neither a file nor a diff (terminal, agent).
+        // An active tab of a kind the client does not name.
         connection
             .execute("INSERT INTO items VALUES (1, 1, 5, 1, 'TerminalView')", [])
             .unwrap();
         assert_eq!(sample_inner(&connection, 1000, &allowed, true), browsing);
+        // A markdown preview gets its own label.
+        connection
+            .execute(
+                "UPDATE items SET kind = 'MarkdownPreviewView' WHERE item_id = 5",
+                [],
+            )
+            .unwrap();
+        assert_eq!(
+            sample_inner(&connection, 1000, &allowed, true),
+            Some(Observation {
+                workspace: "site".into(),
+                file: PREVIEWING_MARKDOWN.into(),
+                repo: None,
+            })
+        );
+        connection
+            .execute(
+                "UPDATE items SET kind = 'TerminalView' WHERE item_id = 5",
+                [],
+            )
+            .unwrap();
         // Zed closed: nothing is reported.
         assert_eq!(sample_inner(&connection, 1000, &allowed, false), None);
         // A newer private workspace in focus stays hidden, and hides the older public one.

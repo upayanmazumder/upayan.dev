@@ -22,7 +22,8 @@ This repository contains a Rust stats API and the Next.js portfolio website. The
 - `api/client/`: Separate Linux reporter crate with its own `Cargo.lock`. It is not part of the API image or a Cargo workspace.
 - `app/src/app/`: App Router pages and root layout.
 - `app/src/api/`, `app/src/components/`, `app/src/lib/`: Frontend HTTP, UI, and shared utilities.
-- `.github/workflows/`: Every PR runs frontend and API checks. Only validated `main` API changes publish a container. Vercel builds the website. `.husky/` holds hooks for staged `app/` changes.
+- `.github/workflows/`: Every PR runs frontend, API, and deployment checks. Only validated `main` API changes publish a container. Vercel builds the website. `.husky/` holds hooks for staged `app/` changes.
+- `k8s/apps/upayan-api/`: Production backend manifests and SOPS-encrypted Secrets. ArgoCD reads this repository. Image Updater commits digest pins here as `noodle-cluster`. Keep cluster registration in `upayanmazumder/cluster`.
 
 ## Development Commands
 
@@ -63,6 +64,8 @@ pnpm build
 - Import validated frontend environment values from `@/env`. Use `src/api/` for HTTP requests and `src/lib/query.ts` for shared query settings. Keep client components limited to interactive UI.
 - Let Prettier sort frontend imports and Tailwind classes. The root Husky hooks format staged `app/` files and check Conventional Commit messages for app changes.
 - When a change alters routes, settings, setup steps, or commands, update the matching page in `docs/` in the same change.
+- Keep Kubernetes Secrets SOPS-encrypted. Use the existing `.sops.yaml` recipients and KSOPS generator. Validate deployment changes with `python3 scripts/check-deployment.py /tmp/upayan-api.yaml` and `kubeconform -strict -summary -ignore-missing-schemas /tmp/upayan-api.yaml`.
+- API image publication excludes changes confined to `k8s/` to prevent an image digest feedback loop. Preserve this filter.
 
 ## Important Files
 

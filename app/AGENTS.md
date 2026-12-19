@@ -1,6 +1,8 @@
 # Next Frontend Plus Template — Agent Guide
 
 > Coding-agent reference for this repo. Keep it current when adding tools, scripts, or conventions.
+>
+> Human docs for the website: [docs/website.md](../docs/website.md). Index: [docs/README.md](../docs/README.md).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

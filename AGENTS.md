@@ -17,6 +17,7 @@ This repository contains a Rust stats API and the Next.js portfolio website. The
 
 ## Key Directories
 
+- `docs/`: Human documentation. Start at `docs/README.md`. Each page links one level deeper.
 - `api/src/`: HTTP routes, provider clients, and PC report validation.
 - `api/client/`: Separate Linux reporter crate with its own `Cargo.lock`. It is not part of the API image or a Cargo workspace.
 - `app/src/app/`: App Router pages and root layout.
@@ -36,6 +37,8 @@ cargo clippy --manifest-path api/Cargo.toml --locked --all-targets -- -D warning
 cargo fmt --manifest-path api/client/Cargo.toml --check
 cargo clippy --manifest-path api/client/Cargo.toml --locked --all-targets -- -D warnings
 ```
+
+`docs/development.md` holds the same commands with the dependency audit and CI notes.
 
 `GET http://127.0.0.1:8080/health` checks the process. `GET /api/stats` returns the combined stats. Run the Linux client from `api/client/` with `cargo build --release` and `./target/release/pc-report-client`.
 
@@ -59,13 +62,14 @@ pnpm build
 - Follow `app/AGENTS.md` for detailed frontend rules. Use one concern per file, named component exports, colocated hooks and types, and `@/*` imports for `app/src/*`.
 - Import validated frontend environment values from `@/env`. Use `src/api/` for HTTP requests and `src/lib/query.ts` for shared query settings. Keep client components limited to interactive UI.
 - Let Prettier sort frontend imports and Tailwind classes. The root Husky hooks format staged `app/` files and check Conventional Commit messages for app changes.
+- When a change alters routes, settings, setup steps, or commands, update the matching page in `docs/` in the same change.
 
 ## Important Files
 
 - `api/src/main.rs`: service entry point, route contract, configuration, caches, and HTTP tests.
 - `api/src/pc.rs` and `api/client/src/main.rs`: signed report contract and Linux metric collection.
 - `api/src/devjourney.rs`: path validation and GitHub proxy contract.
-- `api/.env.example` and `api/README.md`: server settings, OAuth scopes, route shapes, and PC timer setup.
+- `api/.env.example` and `docs/stats-api.md`: server settings and setup. Route shapes are in `docs/stats-api/routes.md`, provider setup in `docs/stats-api/providers.md`, and PC timer setup in `docs/pc-reporter.md`.
 - `app/src/env.ts`, `app/src/api/client.ts`, `app/src/app/layout.tsx`: frontend environment, HTTP client, and provider composition.
 - `app/AGENTS.md`: detailed frontend conventions. The website deploys to Vercel (project `upayan-dev`, root directory `app`).
 

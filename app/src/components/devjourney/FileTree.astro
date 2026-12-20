@@ -1,0 +1,70 @@
+---
+import { CornerLeftUp } from '@lucide/astro';
+
+import { cn } from '@/lib/utils';
+
+import type { RepoEntry } from './contents';
+import EntryIcon from './EntryIcon.astro';
+import { entryLinkAttributes } from './links';
+import { hrefFor, parentOf } from './paths';
+import PendingHint from './PendingHint.astro';
+
+interface Props {
+  /** Directory whose entries are listed. */
+  directory: string;
+  entries: RepoEntry[];
+  activePath: string;
+}
+
+const { directory, entries, activePath } = Astro.props;
+const rowClass =
+  'relative flex items-center gap-2.5 rounded-lg px-3 py-1.5 font-mono text-[0.8125rem] transition-colors focus-visible:outline-offset-0';
+---
+
+<nav aria-label={`Files in ${directory || 'DevJourney'}`}>
+  <p class="mb-3 px-3 label">{directory ? directory.split('/').at(-1) : 'DevJourney'}</p>
+  <ul class="flex flex-col gap-px">
+    {directory ? (
+      <li>
+        <a
+          href={hrefFor(parentOf(directory))}
+          data-astro-prefetch
+          aria-label="Up one folder"
+          class={cn(rowClass, 'text-muted-foreground hover:bg-surface-2 hover:text-foreground')}
+        >
+          <CornerLeftUp aria-hidden="true" class="size-4 shrink-0" />
+          ..
+        </a>
+      </li>
+    ) : null}
+    {entries.map(entry => {
+      const active = entry.path === activePath;
+      return (
+        <li>
+          <a
+            {...entryLinkAttributes(entry)}
+            aria-current={active ? 'page' : undefined}
+            class={cn(
+              rowClass,
+              active
+                ? 'text-foreground'
+                : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
+            )}
+          >
+            {active ? (
+              <span class="absolute inset-0 rounded-lg border border-line-strong bg-surface-2">
+                <span class="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-tint" />
+              </span>
+            ) : null}
+            <span class="relative">
+              <PendingHint>
+                <EntryIcon entry={entry} />
+              </PendingHint>
+            </span>
+            <span class="relative truncate">{entry.name}</span>
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+</nav>

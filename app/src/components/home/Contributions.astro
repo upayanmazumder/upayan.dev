@@ -1,0 +1,58 @@
+---
+import { cn } from '@/lib/utils';
+
+import { describeDay, LEVEL_CLASS } from './_top/contributions/calendar';
+import type { ContributionCalendar } from './_top/contributions/fetch-contributions';
+import { Heatmap } from './_top/contributions/heatmap';
+import GithubHandle from './GithubHandle.astro';
+
+interface Props {
+  calendar: ContributionCalendar | null;
+  class?: string;
+}
+
+/* GitHub contributions over the last 12 months as a heatmap. */
+const { calendar, class: className } = Astro.props;
+---
+
+{calendar ? (
+  <div class={cn('flex flex-col gap-3', className)}>
+    <div class="flex items-baseline justify-between gap-4">
+      <p class="text-sm text-muted-foreground">
+        <span class="font-mono text-foreground">{calendar.total.toLocaleString('en-US')}</span>{' '}
+        contributions in the last 12 months
+      </p>
+      <GithubHandle />
+    </div>
+    {/* The island renders the same frame on the server; its script loads only near the viewport. */}
+    <div class="min-h-[129px]">
+      <Heatmap client:visible={{ rootMargin: '350px' }} weeks={calendar.weeks} />
+    </div>
+    <noscript class="hidden [@media(scripting:none)]:block">
+      <details>
+        <summary>Daily contributions</summary>
+        <p>
+          {calendar.weeks
+            .flatMap(week => week.days)
+            .map(describeDay)
+            .join('; ')}
+        </p>
+      </details>
+    </noscript>
+    <div
+      aria-hidden="true"
+      class="flex items-center justify-end gap-1 font-mono text-xs text-muted-foreground"
+    >
+      <span class="mr-1">Less</span>
+      {LEVEL_CLASS.map(level => (
+        <span class={`size-2.5 rounded-[2px] ${level}`} />
+      ))}
+      <span class="ml-1">More</span>
+    </div>
+  </div>
+) : (
+  <div class={cn('flex items-baseline justify-between gap-4', className)}>
+    <p class="text-sm text-muted-foreground">GitHub activity is unavailable right now.</p>
+    <GithubHandle />
+  </div>
+)}

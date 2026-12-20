@@ -1,0 +1,13 @@
+---
+import type { Metric } from '@/data/types';
+
+interface Props {
+  metric: Metric;
+}
+
+/* A metric's number with en-US grouping and its tinted suffix. */
+const { metric } = Astro.props;
+---
+
+{metric.value.toLocaleString('en-US')}
+{metric.suffix ? <span class="text-tint">{metric.suffix}</span> : null}

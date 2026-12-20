@@ -1,0 +1,103 @@
+---
+import {
+  crumbsFor,
+  hrefFor,
+  loadExplorer,
+  pathFromSegments,
+  REPO_URL,
+} from '@/components/devjourney';
+import Explorer from '@/components/devjourney/Explorer.astro';
+import { languageFor } from '@/components/devjourney/paths';
+import NotFound from '@/components/shell/NotFound.astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { OG_IMAGES } from '@/lib/pages';
+import { breadcrumbNode, canonicalUrl, PERSON_ID, ref, webPageNode } from '@/lib/seo';
+
+// The repository browser reads GitHub through the stats API on every request, as before.
+export const prerender = false;
+
+const path = pathFromSegments(Astro.params.path?.split('/'));
+
+// Links from the previous site used `/devjourney?path=...`.
+const legacy = Astro.url.searchParams.get('path');
+if (!path && legacy) return Astro.redirect(hrefFor(legacy.replace(/^\/+|\/+$/g, '')), 307);
+
+const data = await loadExplorer(path);
+if (!data) Astro.response.status = 404;
+// A transient upstream failure should not be indexed as the page's content.
+else if (data.contents.status === 'unavailable') Astro.response.status = 503;
+
+const href = hrefFor(path);
+const title = path ? `${path} · DevJourney` : 'DevJourney';
+const description = path
+  ? `${path} in DevJourney, the code I wrote while learning.`
+  : 'DevJourney: every piece of code I wrote while learning, browsable on this site.';
+const isFile = data?.contents.status === 'file';
+const crumbs = crumbsFor(path).map(crumb => ({ name: crumb.label, path: hrefFor(crumb.path) }));
+const jsonLd = !data
+  ? undefined
+  : [
+      webPageNode({
+        type: isFile ? 'ItemPage' : 'CollectionPage',
+        path: href,
+        title,
+        description,
+        image: OG_IMAGES.devjourney.path,
+        extra: {
+          breadcrumb: ref(`${canonicalUrl(href)}#breadcrumb`),
+          ...(isFile
+            ? {
+                mainEntity: {
+                  '@type': 'SoftwareSourceCode',
+                  name: path.split('/').at(-1),
+                  codeRepository: REPO_URL,
+                  programmingLanguage: languageFor(path),
+                  author: ref(PERSON_ID()),
+                },
+              }
+            : { about: { '@type': 'SoftwareSourceCode', codeRepository: REPO_URL } }),
+        },
+      }),
+      breadcrumbNode(href, [{ name: 'Home', path: '/' }, ...crumbs]),
+    ];
+---
+
+{!data ? (
+  <BaseLayout
+    title="Not found"
+    description="This page does not exist."
+    path={href}
+    image={OG_IMAGES.home}
+    noindex
+  >
+    <NotFound />
+  </BaseLayout>
+) : (
+  <BaseLayout
+    title={title}
+    description={description}
+    path={href}
+    image={OG_IMAGES.devjourney}
+    jsonLd={jsonLd}
+    noindex={data.contents.status === 'unavailable'}
+  >
+    <Explorer {...data} />
+  </BaseLayout>
+)}
+
+<script>
+  // Every link here is a full page load, so the clicked row shows a spinner until the next page paints.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as Element | null)?.closest<HTMLAnchorElement>(
+      'a[data-pending-link]'
+    );
+    link?.setAttribute('data-pending', '');
+  });
+  // A page restored from the back/forward cache must not keep a spinner.
+  window.addEventListener('pageshow', () => {
+    for (const link of document.querySelectorAll('a[data-pending]'))
+      link.removeAttribute('data-pending');
+  });
+</script>

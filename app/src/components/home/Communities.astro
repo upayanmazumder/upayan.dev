@@ -1,0 +1,13 @@
+---
+import OrgRow from '@/components/experience/OrgRow.astro';
+import Section from '@/components/shell/Section.astro';
+import { communities } from '@/data/experience';
+---
+
+<Section id="communities" title="Communities" lead="Technical chapters I help run at college.">
+  <ul>
+    {communities.map(org => (
+      <OrgRow org={org} />
+    ))}
+  </ul>
+</Section>

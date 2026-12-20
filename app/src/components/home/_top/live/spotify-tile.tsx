@@ -1,7 +1,6 @@
-'use client';
+import { siSpotify } from 'simple-icons';
 
-import { BrandIcon } from '@/components/ui/brand-icon';
-
+import { BrandGlyph } from './brand-glyph';
 import { shortDuration } from './format';
 import { LiveTile, TileSkeleton, TileUnavailable } from './live-tile';
 import type { LiveSpotify } from './types';
@@ -24,7 +23,7 @@ export function SpotifyTile({ data, loading, receivedAt, active, className }: Sp
   return (
     <LiveTile
       label="Spotify"
-      icon={<BrandIcon icon="siSpotify" name="Spotify" className="size-3.5" />}
+      icon={<BrandGlyph icon={siSpotify} className="size-3.5" />}
       aside={
         playing ? (
           <>
@@ -48,7 +47,6 @@ export function SpotifyTile({ data, loading, receivedAt, active, className }: Sp
       ) : (
         <div className="flex items-center gap-3">
           {track.art ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               data-mono
               src={track.art}

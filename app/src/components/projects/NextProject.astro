@@ -1,0 +1,30 @@
+---
+import { ArrowRight } from '@lucide/astro';
+
+import Logo from '@/components/ui/Logo.astro';
+import type { FeaturedProject } from '@/data/types';
+
+interface Props {
+  project: FeaturedProject;
+}
+
+/* Footer card linking to the next case study. */
+const { project } = Astro.props;
+---
+
+<a
+  href={`/projects/${project.slug}`}
+  data-astro-prefetch
+  class="group flex items-center gap-4 rounded-lg border border-line p-5 transition-colors hover:border-line-strong"
+>
+  <Logo src={project.image} name={project.name} size={40} class="size-10" />
+  <div class="flex min-w-0 flex-1 flex-col gap-1">
+    <p class="label">Next project</p>
+    <p class="text-lg font-semibold">{project.name}</p>
+    <p class="text-sm text-muted-foreground">{project.summary}</p>
+  </div>
+  <ArrowRight
+    aria-hidden="true"
+    class="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+  />
+</a>

@@ -1,8 +1,6 @@
-'use client';
-
 import { Copy } from 'lucide-react';
 
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { profile } from '@/data/profile';
 import { useCopyEmail } from '@/hooks/use-copy-email';
 

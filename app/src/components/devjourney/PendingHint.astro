@@ -1,0 +1,13 @@
+---
+import { LoaderCircle } from '@lucide/astro';
+---
+
+{/* Swaps a row's trailing icon for a spinner while its link's page loads (see DevJourneyLayout). */}
+<span data-pending-idle class="contents">
+  <slot />
+</span>
+<LoaderCircle
+  aria-hidden="true"
+  data-pending-spinner
+  class="hidden size-4 shrink-0 animate-spin text-tint motion-reduce:animate-none"
+/>

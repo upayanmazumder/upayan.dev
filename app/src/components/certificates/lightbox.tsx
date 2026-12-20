@@ -1,9 +1,7 @@
-'use client';
-
 import { useCallback, useEffect, useRef } from 'react';
-import Image from 'next/image';
 
 import type { Certificate } from '@/data/types';
+import { responsiveImage } from '@/lib/images';
 
 import { formatCertDate } from './format';
 
@@ -71,13 +69,14 @@ export function Lightbox({ list, index, onIndex, onClose }: LightboxProps) {
       />
       <div className="relative flex max-h-full w-full max-w-4xl animate-in flex-col gap-4 duration-150 fade-in motion-reduce:animate-none">
         <div className="relative min-h-0 overflow-hidden rounded-xl border border-line-strong bg-surface-2">
-          <Image
-            src={encodeURI(cert.image)}
+          <img
+            {...responsiveImage(encodeURI(cert.image), 1600)}
             alt={cert.title}
             width={1600}
             height={1200}
             sizes="(min-width: 1024px) 56rem, 100vw"
-            priority
+            fetchPriority="high"
+            decoding="async"
             className="mx-auto h-auto max-h-[70dvh] w-auto object-contain"
           />
         </div>

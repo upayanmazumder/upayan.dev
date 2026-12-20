@@ -1,0 +1,20 @@
+---
+import { buttonVariants } from '@/components/ui/button-variants';
+import { profile } from '@/data/profile';
+---
+
+<header class="sticky top-0 z-50 border-b border-line bg-background/80 backdrop-blur-md">
+  <div class="column flex h-14 items-center justify-between">
+    <a href="/" class="font-ui text-sm font-semibold">
+      {profile.name}
+    </a>
+    <a
+      href={profile.resume}
+      target="_blank"
+      rel="noreferrer"
+      class={buttonVariants({ size: 'sm' })}
+    >
+      Resume
+    </a>
+  </div>
+</header>

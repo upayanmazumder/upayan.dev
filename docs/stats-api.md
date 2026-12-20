@@ -28,7 +28,7 @@ Check `http://127.0.0.1:8080/health` and `http://127.0.0.1:8080/api/stats`. Keep
 
 The `app/` website reads this API on its server only. Set `API_URL` in the website deployment to this service's base URL. The browser polls the website route `/api/live`, which calls `/api/stats` and returns only display fields. The home page reads `/api/github/contributions` with a 6-hour revalidate. The `/devjourney` pages call `/devjourney?path=...`. Without `API_URL`, those sections show an unavailable state. Never send Spotify credentials or the signing key to the website client.
 
-The Rust proxy owns DevJourney's persistent contents cache. The website fetches these responses with `cache: 'no-store'` and only deduplicates reads within one render. Refreshed proxy data appears on the next page request without another hourly Next.js cache. A configured push webhook invalidates the proxy cache without waiting for its one-hour TTL. Without a successful delivery, normal expiry still applies. Upstream quota exhaustion or a cooldown can delay the next fetch even after invalidation.
+The Rust proxy owns DevJourney's persistent contents cache. The website fetches these responses with `cache: 'no-store'` on every DevJourney request. Refreshed proxy data appears on the next page request, because the website adds no cache of its own. A configured push webhook invalidates the proxy cache without waiting for its one-hour TTL. Without a successful delivery, normal expiry still applies. Upstream quota exhaustion or a cooldown can delay the next fetch even after invalidation.
 
 ## More detail
 

@@ -11,7 +11,9 @@ describe('fetchLatestTag', () => {
     expect(await fetchLatestTag(fetchImpl)).toBe('v5.1.1');
     expect(fetchImpl).toHaveBeenCalledWith(
       'https://api.github.com/repos/upayanmazumder/upayan.dev/releases/latest',
-      expect.objectContaining({ next: { revalidate: 3600 } })
+      expect.objectContaining({
+        headers: { Accept: 'application/vnd.github+json' },
+      })
     );
   });
 

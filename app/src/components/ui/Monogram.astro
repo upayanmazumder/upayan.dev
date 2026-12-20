@@ -1,0 +1,17 @@
+---
+import { cn } from '@/lib/utils';
+
+import { MONOGRAM_CLASS, monogramInitials } from './monogram';
+
+interface Props {
+  name: string;
+  class?: string;
+}
+
+/* Initials in a hairline square. Placeholder until a real logo exists. */
+const { name, class: className } = Astro.props;
+---
+
+<span aria-hidden="true" class={cn(MONOGRAM_CLASS, className)}>
+  {monogramInitials(name)}
+</span>

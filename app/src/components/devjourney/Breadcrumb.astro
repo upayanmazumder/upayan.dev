@@ -1,0 +1,37 @@
+---
+import { ChevronRight } from '@lucide/astro';
+
+import { crumbsFor, hrefFor } from './paths';
+
+interface Props {
+  path: string;
+}
+
+const { path } = Astro.props;
+const crumbs = crumbsFor(path);
+---
+
+<nav aria-label="Breadcrumb" class="min-w-0">
+  <ol class="flex flex-wrap items-center gap-x-1 gap-y-1 font-mono text-sm">
+    {crumbs.map((crumb, index) => (
+      <li class="flex min-w-0 items-center gap-1">
+        {index > 0 ? (
+          <ChevronRight aria-hidden="true" class="size-3.5 shrink-0 text-muted-foreground/60" />
+        ) : null}
+        {index === crumbs.length - 1 ? (
+          <span aria-current="page" class="truncate text-foreground">
+            {crumb.label}
+          </span>
+        ) : (
+          <a
+            href={hrefFor(crumb.path)}
+            data-astro-prefetch
+            class="truncate rounded text-muted-foreground transition-colors hover:text-tint focus-visible:text-tint"
+          >
+            {crumb.label}
+          </a>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>

@@ -1,4 +1,3 @@
-import { cache } from 'react';
 import * as z from 'zod';
 
 import { statsApi } from '@/api/stats';
@@ -29,12 +28,11 @@ export type Contents =
   | { status: 'dir'; entries: RepoEntry[] }
   | { status: 'file'; file: RepoFile };
 
-/** The Rust proxy owns the shared TTL. React only deduplicates reads within this render. */
-export const getContents = cache(async (path: string): Promise<Contents> => {
+/** The Rust proxy owns the shared TTL, so every request reads through it. */
+export async function getContents(path: string): Promise<Contents> {
   const result = await statsApi.get('/devjourney', {
     schema: responseSchema,
     params: { path },
-    cache: 'no-store',
   });
   if (!result.ok) {
     // The proxy answers 400 for malformed paths and forwards GitHub's 404.
@@ -46,7 +44,7 @@ export const getContents = cache(async (path: string): Promise<Contents> => {
   return Array.isArray(result.data)
     ? { status: 'dir', entries: sortEntries(result.data) }
     : { status: 'file', file: result.data };
-});
+}
 
 function sortEntries(entries: RepoEntry[]): RepoEntry[] {
   return [...entries].sort((a, b) => {

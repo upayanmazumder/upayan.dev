@@ -1,0 +1,52 @@
+---
+import BrandIcon from '@/components/ui/BrandIcon.astro';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { otherSocials, primarySocials, profile } from '@/data/profile';
+import { contact } from '@/data/site';
+
+import { CopyEmailButton } from './copy-email-button';
+---
+
+<section id="contact" aria-labelledby="contact-title" class="border-t border-line">
+  <div class="column py-14 md:border-x md:border-line md:py-20">
+    <h2 id="contact-title" class="text-2xl font-semibold md:text-3xl">
+      {contact.title}
+    </h2>
+    <p class="mt-2 max-w-prose text-muted-foreground">
+      {profile.openToWork ? contact.lead.open : contact.lead.closed}
+    </p>
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <CopyEmailButton client:idle />
+      <a
+        href={profile.resume}
+        target="_blank"
+        rel="noreferrer"
+        class={buttonVariants({ size: 'lg' })}
+      >
+        Resume
+      </a>
+      <a
+        href={profile.phoneHref}
+        class="font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground"
+      >
+        {profile.phone}
+      </a>
+    </div>
+    <ul class="mt-8 flex flex-wrap gap-2">
+      {[...primarySocials, ...otherSocials].map(social => (
+        <li>
+          <a
+            href={social.href}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={social.label}
+            title={social.label}
+            class="flex size-9 items-center justify-center rounded-md border border-line text-muted-foreground transition-colors hover:border-line-strong"
+          >
+            <BrandIcon icon={social.icon} name={social.label} class="size-4" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

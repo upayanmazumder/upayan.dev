@@ -1,0 +1,62 @@
+---
+import { CertificatesGallery } from '@/components/certificates/certificates-gallery';
+import { certificates } from '@/data/certificates';
+import { profile } from '@/data/profile';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { OG_IMAGES } from '@/lib/pages';
+import { absoluteUrl, breadcrumbNode, PERSON_ID, ref, webPageNode } from '@/lib/seo';
+
+const title = 'Certificates';
+const description = `${certificates.length} certificates from courses, hackathons, and events.`;
+const jsonLd = [
+  webPageNode({
+    type: 'CollectionPage',
+    path: '/certificates',
+    title: `${title} · ${profile.name}`,
+    description,
+    image: OG_IMAGES.certificates.path,
+    extra: {
+      about: ref(PERSON_ID()),
+      breadcrumb: ref(absoluteUrl('/certificates#breadcrumb')),
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: certificates.length,
+        itemListElement: certificates.map((cert, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          item: {
+            '@type': 'EducationalOccupationalCredential',
+            name: cert.title,
+            credentialCategory: 'certificate',
+            dateCreated: cert.date,
+            image: absoluteUrl(encodeURI(cert.image)),
+            recognizedBy: { '@type': 'Organization', name: cert.issuer },
+            keywords: cert.tags.join(', ') || undefined,
+          },
+        })),
+      },
+    },
+  }),
+  breadcrumbNode('/certificates', [
+    { name: 'Home', path: '/' },
+    { name: title, path: '/certificates' },
+  ]),
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  path="/certificates"
+  image={OG_IMAGES.certificates}
+  jsonLd={jsonLd}
+>
+  <div class="column pt-12 pb-20 md:pt-16">
+    <p class="mb-3 label font-mono text-tint">{certificates.length} total</p>
+    <h1 class="mb-4 text-4xl font-semibold md:text-5xl">Certificates</h1>
+    <p class="mb-10 max-w-prose text-muted-foreground">
+      Courses, hackathons, and events. Pick an issuer to filter.
+    </p>
+    <CertificatesGallery client:load />
+  </div>
+</BaseLayout>

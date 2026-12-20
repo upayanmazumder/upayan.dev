@@ -1,0 +1,19 @@
+---
+import { ArrowUpRight } from '@lucide/astro';
+
+import { primarySocials } from '@/data/profile';
+
+const github = primarySocials.find(social => social.id === 'github');
+---
+
+{github ? (
+  <a
+    href={github.href}
+    target="_blank"
+    rel="noreferrer"
+    class="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground"
+  >
+    {github.handle ?? 'GitHub'}
+    <ArrowUpRight aria-hidden="true" class="size-3" />
+  </a>
+) : null}

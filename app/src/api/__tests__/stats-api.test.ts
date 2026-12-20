@@ -32,7 +32,6 @@ describe('createStatsApi', () => {
     const fetchImpl = vi.fn<typeof fetch>();
     const result = await createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
       signal: AbortSignal.abort(),
     });
     expect(result).toEqual({ ok: false, reason: 'network' });
@@ -49,7 +48,6 @@ describe('createStatsApi', () => {
     });
     const result = createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
       signal: controller.signal,
     });
     controller.abort();
@@ -75,7 +73,6 @@ describe('createStatsApi', () => {
     });
     const result = createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
       signal: controller.signal,
     });
     await reading.promise;
@@ -92,7 +89,6 @@ describe('createStatsApi', () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json({}, 503));
     const result = createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
       signal: controller.signal,
     });
     await vi.advanceTimersByTimeAsync(0);
@@ -111,7 +107,6 @@ describe('createStatsApi', () => {
       const fetchImpl = vi.fn<typeof fetch>();
       const result = createStatsApi('https://host', fetchImpl).get('/x', {
         schema,
-        cache: 'no-store',
         timeoutMs,
         retries: 1,
       });
@@ -146,7 +141,6 @@ describe('createStatsApi', () => {
     });
     const result = createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
       timeoutMs: 10,
       retries: 1,
     });
@@ -159,7 +153,6 @@ describe('createStatsApi', () => {
     const fetchImpl = vi.fn<typeof fetch>();
     const result = await createStatsApi(undefined, fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
     });
     expect(result).toEqual({ ok: false, reason: 'config' });
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -172,7 +165,6 @@ describe('createStatsApi', () => {
       .mockResolvedValueOnce(json({ value: 7 }));
     const result = await createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
     });
     expect(result).toEqual({ ok: true, data: { value: 7 }, status: 200 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
@@ -182,7 +174,6 @@ describe('createStatsApi', () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json({}, 404));
     const result = await createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
       retries: 2,
     });
     expect(result).toEqual({ ok: false, reason: 'status', status: 404 });
@@ -193,7 +184,6 @@ describe('createStatsApi', () => {
     const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed'));
     const result = await createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
       retries: 1,
     });
     expect(result).toEqual({ ok: false, reason: 'network' });
@@ -204,7 +194,6 @@ describe('createStatsApi', () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json({ value: 1 }, 502));
     const result = await createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: 'no-store',
       acceptStatus: status => status === 502,
     });
     expect(result).toEqual({ ok: true, data: { value: 1 }, status: 502 });
@@ -214,7 +203,6 @@ describe('createStatsApi', () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json({ value: 'nope' }));
     const result = await createStatsApi('https://host', fetchImpl).get('/x', {
       schema,
-      cache: { revalidate: 60 },
     });
     expect(result).toEqual({ ok: false, reason: 'shape' });
     expect(fetchImpl).toHaveBeenCalledTimes(1);

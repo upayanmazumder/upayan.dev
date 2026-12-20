@@ -6,12 +6,17 @@
   "printWidth": 100,
   "bracketSpacing": true,
   "arrowParens": "avoid",
-  "plugins": ["@ianvs/prettier-plugin-sort-imports", "prettier-plugin-tailwindcss"],
-  "tailwindStylesheet": "./src/app/globals.css",
+  "plugins": [
+    "@ianvs/prettier-plugin-sort-imports",
+    "prettier-plugin-astro",
+    "prettier-plugin-tailwindcss"
+  ],
+  "overrides": [{ "files": "*.astro", "options": { "parser": "astro" } }],
+  "tailwindStylesheet": "./src/styles/globals.css",
   "tailwindFunctions": ["cn", "cva"],
   "importOrder": [
     "^(react|react-dom)$",
-    "^next(/.*)?$",
+    "^astro(:.*|/.*)?$",
     "<THIRD_PARTY_MODULES>",
     "",
     "^@/(.*)$",

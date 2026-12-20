@@ -18,7 +18,7 @@ function proxy(initial: unknown) {
   let current = JSON.stringify(initial);
   let status = 200;
   let cached: string | undefined;
-  // Model Next's persistent fetch cache after the proxy has refreshed its own data.
+  // Model a persistent framework fetch cache after the proxy has refreshed its own data.
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {

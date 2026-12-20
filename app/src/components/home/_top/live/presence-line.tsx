@@ -1,5 +1,3 @@
-'use client';
-
 import { Fragment, useRef, type ReactNode } from 'react';
 
 import { useActive } from '@/hooks/use-active';

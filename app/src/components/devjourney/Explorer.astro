@@ -1,0 +1,79 @@
+---
+import { cn } from '@/lib/utils';
+
+import Breadcrumb from './Breadcrumb.astro';
+import DirectoryList from './DirectoryList.astro';
+import type { ExplorerData } from './explorer';
+import FileTree from './FileTree.astro';
+import FileView from './FileView.astro';
+import MarkdownView from './MarkdownView.astro';
+import { parentOf } from './paths';
+import Unavailable from './Unavailable.astro';
+
+type Props = ExplorerData;
+
+const { path, contents, siblings, readme } = Astro.props;
+const isDir = contents.status === 'dir';
+---
+
+<div class="mx-auto w-full max-w-6xl px-(--gutter) pt-12 pb-20 md:pt-16">
+  <header class="mb-8 flex flex-col gap-3">
+    <p class="label">
+      <span class="text-tint">DevJourney</span> · code I wrote while learning
+    </p>
+    <Breadcrumb path={path} />
+  </header>
+
+  <div
+    class={cn(
+      'grid gap-6',
+      siblings && 'md:grid-cols-[15rem_minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)]'
+    )}
+  >
+    {siblings ? (
+      <aside
+        class={cn(
+          'max-md:order-last md:sticky md:top-8 md:max-h-[calc(100dvh-4rem)] md:self-start md:overflow-y-auto',
+          isDir && 'max-md:hidden'
+        )}
+      >
+        <FileTree directory={parentOf(path)} entries={siblings} activePath={path} />
+      </aside>
+    ) : null}
+
+    <div class="min-w-0">
+      <div class="overflow-hidden rounded-xl border border-line bg-surface">
+        {contents.status === 'unavailable' ? (
+          <Unavailable reason={contents.reason} path={path} />
+        ) : null}
+        {contents.status === 'file' ? <FileView file={contents.file} /> : null}
+        {contents.status === 'dir' ? (
+          <>
+            <header class="flex items-baseline justify-between gap-3 border-b border-line px-5 py-3">
+              <h1 class="truncate font-mono text-sm font-medium tracking-normal">
+                {path ? path.split('/').at(-1) : 'DevJourney'}
+              </h1>
+              <span class="font-mono text-xs text-muted-foreground">
+                {contents.entries.length} {contents.entries.length === 1 ? 'item' : 'items'}
+              </span>
+            </header>
+            <DirectoryList entries={contents.entries} />
+          </>
+        ) : null}
+      </div>
+      {readme ? (
+        <section
+          aria-label={readme.entry.name}
+          class="mt-6 overflow-hidden rounded-xl border border-line bg-surface"
+        >
+          <p class="border-b border-line px-5 py-3 label">{readme.entry.name}</p>
+          <MarkdownView
+            source={readme.source}
+            path={readme.entry.path}
+            downloadUrl={readme.downloadUrl}
+          />
+        </section>
+      ) : null}
+    </div>
+  </div>
+</div>

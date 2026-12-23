@@ -1,0 +1,46 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: upayan-api
+  namespace: upayan-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # `<namespace>-<name>@kubernetescrd`: middleware.yaml's shared forwardAuth admission.
+    traefik.ingress.kubernetes.io/router.middlewares: upayan-api-coarse-limit@kubernetescrd,upayan-api-admit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  # Public surface only. `/internal/*` (forwardAuth target) is deliberately not routed.
+  rules:
+    - host: api.upayan.dev
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: upayan-api
+                port:
+                  number: 8080
+          - path: /devjourney
+            pathType: Prefix
+            backend:
+              service:
+                name: upayan-api
+                port:
+                  number: 8080
+          - path: /health
+            pathType: Exact
+            backend:
+              service:
+                name: upayan-api
+                port:
+                  number: 8080
+          - path: /ready
+            pathType: Exact
+            backend:
+              service:
+                name: upayan-api
+                port:
+                  number: 8080

@@ -1,0 +1,114 @@
+---
+import { Font } from 'astro:assets';
+import Analytics from '@vercel/analytics/astro';
+import SpeedInsights from '@vercel/speed-insights/astro';
+
+import '@/styles/globals.css';
+
+import SiteFooter from '@/components/footer/SiteFooter.astro';
+import SiteHeader from '@/components/nav/SiteHeader.astro';
+import { Toaster } from '@/components/ui/sonner';
+import { profile } from '@/data/profile';
+import { absoluteUrl, canonicalUrl, serializeJsonLd, type JsonLd } from '@/lib/seo';
+
+interface Props {
+  /** Page part of the title; the home page leaves it out for the full name and role. */
+  title?: string;
+  description: string;
+  /** Site path of the canonical URL, e.g. `/certificates`. */
+  path: string;
+  /** Social preview image as a site path, with its alternative text. */
+  image: { path: string; alt: string };
+  ogType?: 'website' | 'article' | 'profile';
+  jsonLd?: JsonLd[];
+  /** Keeps the page out of search results, e.g. the 404 page. */
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description,
+  path,
+  image,
+  ogType = 'website',
+  jsonLd,
+  noindex = false,
+} = Astro.props;
+const fullTitle = title ? `${title} · ${profile.name}` : `${profile.name} · ${profile.role}`;
+const canonical = canonicalUrl(path);
+const imageUrl = absoluteUrl(image.path);
+const [firstName, ...rest] = profile.name.split(' ');
+---
+
+<!doctype html>
+<html lang="en" class="dark antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* Marks JS as available before paint so collapsed lists can hide their extra rows. */}
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {noindex ? null : <link rel="canonical" href={canonical} />}
+    <meta
+      name="robots"
+      content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'}
+    />
+    <meta name="author" content={profile.name} />
+    <meta name="creator" content={profile.name} />
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="color-scheme" content="dark" />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={profile.name} />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:title" content={title ?? fullTitle} />
+    <meta property="og:description" content={description} />
+    {noindex ? null : <meta property="og:url" content={canonical} />}
+    <meta property="og:image" content={imageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={image.alt} />
+    {ogType === 'profile' ? (
+      <>
+        <meta property="profile:first_name" content={firstName} />
+        <meta property="profile:last_name" content={rest.join(' ')} />
+        <meta property="profile:username" content={profile.githubUser} />
+      </>
+    ) : null}
+    {ogType === 'article' ? <meta property="article:author" content={absoluteUrl('/')} /> : null}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title ?? fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={imageUrl} />
+    <meta name="twitter:image:alt" content={image.alt} />
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+
+    <Font cssVariable="--font-montserrat-alternates" preload={[{ weight: 600 }]} />
+    <Font cssVariable="--font-montserrat" preload />
+    <Font cssVariable="--font-red-hat-display" preload />
+    <Font cssVariable="--font-red-hat-mono" preload />
+    <slot name="head" />
+    {jsonLd?.length ? (
+      <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />
+    ) : null}
+  </head>
+  <body class="min-h-dvh overflow-x-clip">
+    <SiteHeader />
+    <main id="main">
+      <slot />
+    </main>
+    <SiteFooter />
+    <Toaster client:idle />
+    <Analytics />
+    <SpeedInsights />
+  </body>
+</html>

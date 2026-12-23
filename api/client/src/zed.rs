@@ -57,6 +57,24 @@ fn safe_name(path: &str) -> Option<String> {
 /// Shown instead of a file name while the git diff view is the active tab.
 pub const REVIEWING_CHANGES: &str = "Reviewing changes";
 
+/// Shown while a markdown preview is the active tab. It has no editor row, so no file name.
+pub const PREVIEWING_MARKDOWN: &str = "Previewing markdown";
+
+/// Shown when the newest workspace has no tab Zed saved (a freshly opened folder), or its
+/// active tab is a kind this client does not name.
+pub const BROWSING_PROJECT: &str = "Browsing project";
+
+/// Shown while the active tab is a hidden file (a name that starts with a dot).
+pub const HIDDEN_FILE: &str = "Editing a hidden file";
+
+fn label_for_kind(kind: Option<&str>) -> &'static str {
+    match kind {
+        Some("ProjectDiff" | "UnstagedDiff" | "StagedDiff") => REVIEWING_CHANGES,
+        Some("MarkdownPreviewView") => PREVIEWING_MARKDOWN,
+        _ => BROWSING_PROJECT,
+    }
+}
+
 fn detect_github_repo(dir: &Path) -> Option<String> {
     let git_entry = dir.join(".git");
     let mut config_path = git_entry.join("config");
@@ -149,27 +167,37 @@ fn sample_inner(
     running: bool,
 ) -> Option<Observation> {
     // Zed's private database schema can change. A failed query means no activity.
-    // Select the latest workspace, remote or not, then check its exact path against the
-    // allowlist: focus on a remote or private workspace must not report an older public one.
-    let (workspace, local, path, saved_at): (String, bool, Option<Vec<u8>>, i64) = connection
+    // Select the newest workspace open in Zed's current session (`kv_store.session_id`).
+    // Closed windows and windows from older sessions keep a NULL or stale `session_id`.
+    // Remote or not, check its exact path against the allowlist: focus on a remote or
+    // private workspace must not report an older public one.
+    let (workspace, local, path, saved_at, kind): (
+        String,
+        bool,
+        Option<Vec<u8>>,
+        i64,
+        Option<String>,
+    ) = connection
         .query_row(
             "WITH current_workspace AS (
                  SELECT workspace_id, paths, remote_connection_id, timestamp FROM workspaces
+                 WHERE session_id = (SELECT value FROM kv_store WHERE key = 'session_id')
                  ORDER BY timestamp DESC LIMIT 1
              )
              SELECT w.paths, w.remote_connection_id IS NULL, e.path,
-                    CAST(strftime('%s', w.timestamp) AS INTEGER)
+                    CAST(strftime('%s', w.timestamp) AS INTEGER), i.kind
              FROM current_workspace w
-             JOIN panes p ON p.workspace_id = w.workspace_id
-             JOIN items i ON i.workspace_id = p.workspace_id AND i.pane_id = p.pane_id AND i.active = 1
+             LEFT JOIN panes p ON p.workspace_id = w.workspace_id
+             LEFT JOIN items i ON i.workspace_id = p.workspace_id AND i.pane_id = p.pane_id AND i.active = 1
              LEFT JOIN editors e ON e.workspace_id = i.workspace_id AND e.item_id = i.item_id
              -- Zed split the git diff view into staged and unstaged tabs after `ProjectDiff`.
-             WHERE e.path IS NOT NULL OR i.kind IN ('ProjectDiff', 'UnstagedDiff', 'StagedDiff')
-             -- Focus can sit in a dock (terminal, agent), leaving no active pane; prefer the
-             -- focused pane, then a real file over the diff view.
-             ORDER BY p.active DESC, e.path IS NULL, p.pane_id LIMIT 1",
+             -- A workspace with no usable tab still returns one row, so it is not skipped.
+             -- Focus can sit in a dock (terminal, agent), leaving no active pane; prefer a
+             -- usable tab, then the focused pane, then a real file over the diff view.
+             ORDER BY (e.path IS NOT NULL OR i.kind IN ('ProjectDiff', 'UnstagedDiff', 'StagedDiff')) DESC,
+                      p.active DESC, e.path IS NULL, p.pane_id LIMIT 1",
             [],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
         )
         .ok()?;
     let saved_at = u64::try_from(saved_at).ok()?;
@@ -186,21 +214,32 @@ fn sample_inner(
     }
     let workspace_name = safe_name(&workspace)?;
     let repo = detect_github_repo(Path::new(&workspace));
-    // Only a diff view reaches here without an editor path.
     let Some(path) = path else {
         return Some(Observation {
             workspace: workspace_name,
-            file: REVIEWING_CHANGES.to_owned(),
+            file: label_for_kind(kind.as_deref()).to_owned(),
             repo,
         });
     };
-    let file_path = std::str::from_utf8(&path).ok()?;
-    if !Path::new(file_path).starts_with(&workspace) {
-        return None;
-    }
+    let file = match std::str::from_utf8(&path) {
+        Ok(file_path) if Path::new(file_path).starts_with(&workspace) => {
+            if let Some(name) = safe_name(file_path) {
+                name
+            } else if Path::new(file_path)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with('.'))
+            {
+                HIDDEN_FILE.to_owned()
+            } else {
+                BROWSING_PROJECT.to_owned()
+            }
+        }
+        _ => BROWSING_PROJECT.to_owned(),
+    };
     Some(Observation {
         workspace: workspace_name,
-        file: safe_name(file_path)?,
+        file,
         repo,
     })
 }
@@ -306,6 +345,89 @@ mod tests {
     use super::*;
     use rusqlite::params;
 
+    fn zed_db() -> Connection {
+        let connection = Connection::open_in_memory().unwrap();
+        connection.execute_batch("CREATE TABLE workspaces (workspace_id INTEGER, paths TEXT, timestamp TEXT, remote_connection_id INTEGER, session_id TEXT DEFAULT 's1');
+            CREATE TABLE panes (workspace_id INTEGER, pane_id INTEGER, active INTEGER);
+            CREATE TABLE items (workspace_id INTEGER, pane_id INTEGER, item_id INTEGER, active INTEGER, kind TEXT DEFAULT 'Editor');
+            CREATE TABLE editors (workspace_id INTEGER, item_id INTEGER, path BLOB);
+            CREATE TABLE kv_store (key TEXT PRIMARY KEY, value TEXT);
+            INSERT INTO kv_store VALUES ('session_id', 's1');").unwrap();
+        connection
+    }
+
+    #[test]
+    fn ignores_workspaces_outside_the_current_session() {
+        let connection = zed_db();
+        connection.execute_batch("INSERT INTO workspaces (workspace_id, paths, timestamp, remote_connection_id) VALUES (1, '/work/site', datetime(900, 'unixepoch'), NULL);
+            INSERT INTO workspaces (workspace_id, paths, timestamp, remote_connection_id, session_id) VALUES (2, '/work/old', datetime(1000, 'unixepoch'), NULL, NULL);
+            INSERT INTO workspaces (workspace_id, paths, timestamp, remote_connection_id, session_id) VALUES (3, '/work/stale', datetime(1000, 'unixepoch'), NULL, 's0');").unwrap();
+        let allowed = [PathBuf::from("/work")];
+        assert_eq!(
+            sample_inner(&connection, 1000, &allowed, true),
+            Some(Observation {
+                workspace: "site".into(),
+                file: BROWSING_PROJECT.into(),
+                repo: None,
+            })
+        );
+        connection.execute("DELETE FROM kv_store", []).unwrap();
+        assert_eq!(sample_inner(&connection, 1000, &allowed, true), None);
+    }
+
+    #[test]
+    fn reports_open_workspace_without_an_active_tab() {
+        let connection = zed_db();
+        connection.execute_batch("INSERT INTO workspaces (workspace_id, paths, timestamp, remote_connection_id) VALUES (1, '/work/site', datetime(1000, 'unixepoch'), NULL);
+            INSERT INTO workspaces (workspace_id, paths, timestamp, remote_connection_id) VALUES (2, '/work/private', datetime(900, 'unixepoch'), NULL);").unwrap();
+        let allowed = [PathBuf::from("/work/site")];
+        let browsing = Some(Observation {
+            workspace: "site".into(),
+            file: BROWSING_PROJECT.into(),
+            repo: None,
+        });
+        // No pane at all.
+        assert_eq!(sample_inner(&connection, 1000, &allowed, true), browsing);
+        // A pane with no saved tab, as Zed stores a freshly opened folder.
+        connection
+            .execute("INSERT INTO panes VALUES (1, 1, 1)", [])
+            .unwrap();
+        assert_eq!(sample_inner(&connection, 1000, &allowed, true), browsing);
+        // An active tab of a kind the client does not name.
+        connection
+            .execute("INSERT INTO items VALUES (1, 1, 5, 1, 'TerminalView')", [])
+            .unwrap();
+        assert_eq!(sample_inner(&connection, 1000, &allowed, true), browsing);
+        // A markdown preview gets its own label.
+        connection
+            .execute(
+                "UPDATE items SET kind = 'MarkdownPreviewView' WHERE item_id = 5",
+                [],
+            )
+            .unwrap();
+        assert_eq!(
+            sample_inner(&connection, 1000, &allowed, true),
+            Some(Observation {
+                workspace: "site".into(),
+                file: PREVIEWING_MARKDOWN.into(),
+                repo: None,
+            })
+        );
+        connection
+            .execute(
+                "UPDATE items SET kind = 'TerminalView' WHERE item_id = 5",
+                [],
+            )
+            .unwrap();
+        // Zed closed: nothing is reported.
+        assert_eq!(sample_inner(&connection, 1000, &allowed, false), None);
+        // A newer private workspace in focus stays hidden, and hides the older public one.
+        connection
+            .execute("UPDATE workspaces SET timestamp = datetime(800, 'unixepoch') WHERE workspace_id = 1", [])
+            .unwrap();
+        assert_eq!(sample_inner(&connection, 1000, &allowed, true), None);
+    }
+
     #[test]
     fn parses_github_slugs() {
         assert_eq!(
@@ -324,12 +446,8 @@ mod tests {
 
     #[test]
     fn reads_only_recent_allowlisted_active_file() {
-        let connection = Connection::open_in_memory().unwrap();
-        connection.execute_batch("CREATE TABLE workspaces (workspace_id INTEGER, paths TEXT, timestamp TEXT, remote_connection_id INTEGER);
-            CREATE TABLE panes (workspace_id INTEGER, pane_id INTEGER, active INTEGER);
-            CREATE TABLE items (workspace_id INTEGER, pane_id INTEGER, item_id INTEGER, active INTEGER, kind TEXT DEFAULT 'Editor');
-            CREATE TABLE editors (workspace_id INTEGER, item_id INTEGER, path BLOB);").unwrap();
-        connection.execute("INSERT INTO workspaces VALUES (1, '/work/site', datetime(1000, 'unixepoch'), NULL)", []).unwrap();
+        let connection = zed_db();
+        connection.execute("INSERT INTO workspaces (workspace_id, paths, timestamp, remote_connection_id) VALUES (1, '/work/site', datetime(1000, 'unixepoch'), NULL)", []).unwrap();
         connection
             .execute("INSERT INTO panes VALUES (1, 1, 1)", [])
             .unwrap();
@@ -372,7 +490,14 @@ mod tests {
         connection
             .execute("UPDATE editors SET path = ?1", params![b"/work/site/.env"])
             .unwrap();
-        assert_eq!(test_sample(1000, "/work/site"), None);
+        assert_eq!(test_sample(1000, "/work/site"), obs(HIDDEN_FILE));
+        connection
+            .execute(
+                "UPDATE editors SET path = ?1",
+                params![b"/elsewhere/notes.txt"],
+            )
+            .unwrap();
+        assert_eq!(test_sample(1000, "/work/site"), obs(BROWSING_PROJECT));
         connection
             .execute(
                 "UPDATE editors SET path = ?1",
@@ -400,7 +525,7 @@ mod tests {
         // A remote workspace in focus hides the older local one, even when its path is allowlisted.
         connection
             .execute(
-                "INSERT INTO workspaces VALUES (3, '/work/site', datetime(1001, 'unixepoch'), 7)",
+                "INSERT INTO workspaces (workspace_id, paths, timestamp, remote_connection_id) VALUES (3, '/work/site', datetime(1001, 'unixepoch'), 7)",
                 [],
             )
             .unwrap();
@@ -425,7 +550,7 @@ mod tests {
             .unwrap();
         connection
             .execute(
-                "INSERT INTO workspaces VALUES (2, '/work/private', datetime(1001, 'unixepoch'), NULL)",
+                "INSERT INTO workspaces (workspace_id, paths, timestamp, remote_connection_id) VALUES (2, '/work/private', datetime(1001, 'unixepoch'), NULL)",
                 [],
             )
             .unwrap();

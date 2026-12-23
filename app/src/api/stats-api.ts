@@ -10,14 +10,10 @@ export type StatsFailure =
 
 export type StatsResult<T> = { ok: true; data: T; status: number } | ({ ok: false } & StatsFailure);
 
-type Cache = { revalidate: number } | 'no-store';
-
 export interface StatsGetOptions<S extends ZodType> {
   schema: S;
   /** Query parameters; `undefined` values are skipped. */
   params?: Record<string, string | undefined>;
-  /** ISR seconds for Next's data cache, or `'no-store'` for live data. */
-  cache: Cache;
   /** Per-attempt timeout. */
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -61,7 +57,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<boolean> {
 /**
  * Server-side client for the Rust stats API. Every call validates the body with a zod schema,
  * retries transient failures with backoff, and returns a result instead of throwing.
- * Pass `fetchImpl` in tests; Next's patched `fetch` is the default so `cache` maps to ISR.
+ * Pass `fetchImpl` in tests; the global `fetch` is the default.
  */
 export function createStatsApi(baseUrl: string | undefined, fetchImpl?: typeof fetch) {
   async function get<S extends ZodType>(
@@ -69,7 +65,6 @@ export function createStatsApi(baseUrl: string | undefined, fetchImpl?: typeof f
     {
       schema,
       params,
-      cache,
       timeoutMs = DEFAULT_TIMEOUT_MS,
       signal,
       retries = 1,
@@ -79,12 +74,8 @@ export function createStatsApi(baseUrl: string | undefined, fetchImpl?: typeof f
     if (signal?.aborted) return { ok: false, reason: 'network' };
     if (!baseUrl) return { ok: false, reason: 'config' };
     const url = statsUrl(baseUrl, path, params);
-    const init: RequestInit & { next?: { revalidate: number } } = {
-      headers: { Accept: 'application/json' },
-      ...(cache === 'no-store'
-        ? { cache: 'no-store' }
-        : { next: { revalidate: cache.revalidate } }),
-    };
+    // Pages that show API data are cached as whole responses (prerendered or ISR), never per request.
+    const init: RequestInit = { headers: { Accept: 'application/json' }, cache: 'no-store' };
 
     let failure: StatsFailure = { reason: 'network' };
     for (let attempt = 0; attempt <= retries; attempt++) {

@@ -1,0 +1,36 @@
+# Shared ingress admission. Traefik 3.6.7 runs here, but the installed Middleware CRD has no
+# `rateLimit.redis`, and per-Traefik-process `rateLimit` would not be global anyway. ForwardAuth asks
+# the API, which spends one token from a Valkey-backed global bucket shared by every replica:
+# 2xx admits, 429 (with Retry-After) rejects, 503 when the store is unavailable. Traefik also
+# answers with an error when the auth call itself fails, so admission fails closed.
+#
+# `/internal/admit` is reachable only in-cluster: the Ingress routes no `/internal` path. Traefik
+# sends a GET without the original body; no client IP or forwarded header is trusted.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: admit
+  namespace: upayan-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  forwardAuth:
+    address: http://upayan-api.upayan-api.svc.cluster.local:8080/internal/admit
+    trustForwardHeader: false
+---
+# Cheap per-ingress guard before ForwardAuth: a flood must not turn into unbounded Redis writes.
+# This does not replace the lower, cluster-wide 5/s admission bucket implemented by the API.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: coarse-limit
+  namespace: upayan-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  rateLimit:
+    average: 25
+    period: 1s
+    burst: 50
+    sourceCriterion:
+      requestHost: true

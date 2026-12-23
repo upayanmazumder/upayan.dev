@@ -2,8 +2,6 @@ import * as z from 'zod';
 
 import { statsApi } from '@/api/stats';
 
-const REVALIDATE_SECONDS = 21_600;
-
 const calendarSchema = z.object({
   user: z.string(),
   total: z.number().int().nonnegative(),
@@ -23,11 +21,10 @@ const calendarSchema = z.object({
 
 export type ContributionCalendar = z.infer<typeof calendarSchema>;
 
-/** Year of GitHub contributions from the Rust API, cached for 6 h. `null` when unconfigured or failing. */
+/** Year of GitHub contributions from the Rust API, which caches them. `null` when unconfigured or failing. */
 export async function fetchContributions(): Promise<ContributionCalendar | null> {
   const result = await statsApi.get('/api/github/contributions', {
     schema: calendarSchema,
-    cache: { revalidate: REVALIDATE_SECONDS },
   });
   return result.ok ? result.data : null;
 }

@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { ReactNode } from 'react';
+import { Resvg } from '@resvg/resvg-js';
+import satori, { type Font } from 'satori';
 
 export const ogSize = { width: 1200, height: 630 };
 
@@ -11,27 +15,37 @@ const OG_COLORS = {
   tint: '#a1c2df',
 } as const;
 
-/** Fetches a TTF from Google Fonts. Satori needs TTF/OTF; css2 serves TTF when no browser UA is sent. */
-async function loadGoogleFont(family: string, weight: number): Promise<ArrayBuffer> {
-  const css = await fetch(
-    `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@${weight}`
-  ).then(res => res.text());
-  const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
-  if (!url) throw new Error(`OG font not found: ${family} ${weight}`);
-  return fetch(url).then(res => res.arrayBuffer());
+/** Static Fontsource files (Satori reads WOFF, not WOFF2 or variable fonts), read at build time. */
+const FONT_FILES = {
+  display: '@fontsource/montserrat-alternates/files/montserrat-alternates-latin-600-normal.woff',
+  body: '@fontsource/red-hat-display/files/red-hat-display-latin-400-normal.woff',
+  mono: '@fontsource/red-hat-mono/files/red-hat-mono-latin-400-normal.woff',
+} as const;
+
+// The build runs from `app/`, where the packages are installed.
+const readFont = (file: string) => readFile(join(process.cwd(), 'node_modules', file));
+
+let fonts: Promise<Font[]> | undefined;
+
+/** The three OG font faces, loaded once per build. */
+export function loadOgFonts(): Promise<Font[]> {
+  fonts ??= Promise.all([
+    readFont(FONT_FILES.display),
+    readFont(FONT_FILES.body),
+    readFont(FONT_FILES.mono),
+  ]).then(([display, body, mono]) => [
+    { name: 'Display', data: display, weight: 600, style: 'normal' },
+    { name: 'Body', data: body, weight: 400, style: 'normal' },
+    { name: 'Mono', data: mono, weight: 400, style: 'normal' },
+  ]);
+  return fonts;
 }
 
-export async function loadOgFonts() {
-  const [display, body, mono] = await Promise.all([
-    loadGoogleFont('Montserrat Alternates', 600),
-    loadGoogleFont('Red Hat Display', 400),
-    loadGoogleFont('Red Hat Mono', 400),
-  ]);
-  return [
-    { name: 'Display', data: display, weight: 600 as const, style: 'normal' as const },
-    { name: 'Body', data: body, weight: 400 as const, style: 'normal' as const },
-    { name: 'Mono', data: mono, weight: 400 as const, style: 'normal' as const },
-  ];
+/** Renders an OG card to a PNG response. Pages are prerendered, so this runs only during the build. */
+export async function renderOgImage(card: ReactNode): Promise<Response> {
+  const svg = await satori(card, { ...ogSize, fonts: await loadOgFonts() });
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: ogSize.width } }).render().asPng();
+  return new Response(new Uint8Array(png), { headers: { 'Content-Type': 'image/png' } });
 }
 
 interface OgFrameProps {

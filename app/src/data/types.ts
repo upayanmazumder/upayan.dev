@@ -24,6 +24,12 @@ export interface Metric {
   label: string;
 }
 
+export interface Screenshot {
+  /** Image under /public, 1440px wide. */
+  src: string;
+  alt: string;
+}
+
 export interface FeaturedProject {
   slug: string;
   name: string;
@@ -36,6 +42,10 @@ export interface FeaturedProject {
   stack: string[];
   /** Logo image under /public. */
   image: string;
+  /** 1440x900 cover, shown on the home page and at the top of the case study. */
+  screenshot: Screenshot;
+  /** More product screens at 1440x786, shown in the case study. */
+  gallery?: Screenshot[];
   links: LinkItem[];
   caseStudy: {
     problem: string;

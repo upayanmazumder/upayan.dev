@@ -7,14 +7,16 @@ interface Props {
   lead?: string;
   /** Accessible name when there is no visible title. */
   label?: string;
+  /** Puts the heading above full-width content instead of in the left rail. */
+  stacked?: boolean;
   class?: string;
 }
 
 /*
  * Full-width ruled home section: a horizontal hairline on top, vertical hairlines around the column.
- * On large screens the heading sits in a sticky left rail and the content fills the rest.
+ * On large screens the heading sits in a sticky left rail and the content fills the rest, unless `stacked`.
  */
-const { id, title, lead, label, class: className } = Astro.props;
+const { id, title, lead, label, stacked = false, class: className } = Astro.props;
 ---
 
 <section
@@ -23,16 +25,21 @@ const { id, title, lead, label, class: className } = Astro.props;
   aria-label={title ? undefined : label}
   class={cn('border-t border-line', className)}
 >
-  <div class="column py-10 md:border-x md:border-line md:py-12 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-12 lg:py-16">
+  <div
+    class={cn(
+      'column py-10 md:border-x md:border-line md:py-12 lg:py-16',
+      !stacked && 'lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-12'
+    )}
+  >
     {title ? (
-      <header class="mb-6 lg:sticky lg:top-24 lg:mb-0 lg:self-start">
+      <header class={cn('mb-6', stacked ? 'lg:mb-8' : 'lg:sticky lg:top-24 lg:mb-0 lg:self-start')}>
         <h2 id={`${id}-title`} class="text-xl font-semibold tracking-tight">
           {title}
         </h2>
         {lead ? <p class="mt-1 text-sm text-muted-foreground">{lead}</p> : null}
       </header>
     ) : null}
-    <div class="min-w-0 lg:col-start-2">
+    <div class={cn('min-w-0', !stacked && 'lg:col-start-2')}>
       <slot />
     </div>
   </div>

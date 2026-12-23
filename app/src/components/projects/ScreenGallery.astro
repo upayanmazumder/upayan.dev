@@ -1,0 +1,30 @@
+---
+import type { Screenshot } from '@/data/types';
+import { responsiveImage } from '@/lib/images';
+
+interface Props {
+  screens: Screenshot[];
+}
+
+/* Product screens in a two-column grid; each image links to its full-size file. */
+const { screens } = Astro.props;
+---
+
+<ul class="grid gap-4 md:grid-cols-2 md:gap-6">
+  {screens.map(screen => (
+    <li>
+      <a href={screen.src} target="_blank" rel="noreferrer" class="block rounded-xl">
+        <img
+          {...responsiveImage(screen.src, 1440)}
+          sizes="(min-width: 1216px) 36rem, (min-width: 768px) 50vw, 100vw"
+          alt={screen.alt}
+          width={1440}
+          height={786}
+          loading="lazy"
+          decoding="async"
+          class="h-auto w-full rounded-xl border border-line bg-surface transition-colors hover:border-line-strong motion-reduce:transition-none"
+        />
+      </a>
+    </li>
+  ))}
+</ul>

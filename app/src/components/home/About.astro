@@ -2,20 +2,17 @@
 import Section from '@/components/shell/Section.astro';
 import { profile } from '@/data/profile';
 
-// Figures like "134K+" or "30K+" carry the point of each line, so they render in full foreground weight.
+// Figures like "134K+" carry the point of a sentence, so they render in full foreground weight.
 const FIGURE = /(\d[\d.,]*[KMB]?\+)/;
 ---
 
 <Section id="about" title="About">
-  <ul class="flex flex-col gap-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground lg:text-base">
-    {profile.about.map(line => (
-      <li class="relative pl-4 before:absolute before:top-[0.7em] before:left-0 before:h-px before:w-2 before:bg-line-strong">
-        {line
-          .split(FIGURE)
-          .map((part, i) =>
-            i % 2 === 1 ? <strong class="font-medium text-foreground">{part}</strong> : part
-          )}
-      </li>
-    ))}
-  </ul>
+  <p class="max-w-prose text-lg leading-relaxed text-pretty text-muted-foreground">
+    {profile.about
+      .join(' ')
+      .split(FIGURE)
+      .map((part, i) =>
+        i % 2 === 1 ? <strong class="font-medium text-foreground">{part}</strong> : part
+      )}
+  </p>
 </Section>

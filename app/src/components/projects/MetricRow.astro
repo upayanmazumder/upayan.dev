@@ -1,31 +1,22 @@
 ---
 import type { Metric } from '@/data/types';
-import { cn } from '@/lib/utils';
 
 import MetricValue from './MetricValue.astro';
 
 interface Props {
   metrics: Metric[];
-  size: 'sm' | 'lg';
 }
 
 /* Mono numbers with labels. Renders nothing without metrics. */
-const { metrics, size } = Astro.props;
+const { metrics } = Astro.props;
 ---
 
 {metrics.length > 0 ? (
-  <dl
-    class={size === 'sm' ? 'flex flex-col gap-3 sm:items-end' : 'flex flex-wrap gap-x-12 gap-y-6'}
-  >
+  <dl class="flex flex-wrap gap-x-12 gap-y-6">
     {metrics.map(metric => (
-      <div class={cn('flex flex-col gap-1', size === 'sm' && 'sm:items-end')}>
+      <div class="flex flex-col gap-1">
         <dt class="order-2 text-xs text-muted-foreground">{metric.label}</dt>
-        <dd
-          class={cn(
-            'order-1 font-mono text-foreground tabular-nums',
-            size === 'sm' ? 'text-xl' : 'text-4xl'
-          )}
-        >
+        <dd class="order-1 font-mono text-4xl text-foreground tabular-nums">
           <MetricValue metric={metric} />
         </dd>
       </div>

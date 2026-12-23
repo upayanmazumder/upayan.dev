@@ -5,10 +5,12 @@ import { ArrowLeft } from '@lucide/astro';
 import MetricRow from '@/components/projects/MetricRow.astro';
 import NextProject from '@/components/projects/NextProject.astro';
 import ProjectLinks from '@/components/projects/ProjectLinks.astro';
+import ScreenGallery from '@/components/projects/ScreenGallery.astro';
 import TagChips from '@/components/projects/TagChips.astro';
 import Logo from '@/components/ui/Logo.astro';
 import { featuredProjects } from '@/data/projects';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { responsiveImage } from '@/lib/images';
 import { OG_IMAGES } from '@/lib/pages';
 import { projectJsonLd } from '@/lib/project-seo';
 import { formatPeriod } from '@/utils';
@@ -61,8 +63,19 @@ const chapters = ['Problem', 'What I built', 'Outcome'] as const;
       </div>
     </header>
 
+    <img
+      {...responsiveImage(project.screenshot.src, 1440)}
+      sizes="(min-width: 1216px) 73rem, 100vw"
+      alt={project.screenshot.alt}
+      width={1440}
+      height={900}
+      fetchpriority="high"
+      decoding="async"
+      class="mt-10 aspect-[16/10] w-full rounded-xl border border-line bg-surface object-cover object-top"
+    />
+
     <div class="mt-10 grid gap-8 border-y border-line py-8 md:grid-cols-[1fr_auto]">
-      {project.metrics.length > 0 ? <MetricRow metrics={project.metrics} size="lg" /> : null}
+      {project.metrics.length > 0 ? <MetricRow metrics={project.metrics} /> : null}
       <div class="flex flex-col gap-2 md:max-w-60">
         <p class="label">Role</p>
         <p class="font-ui text-base font-medium text-foreground">{project.role}</p>
@@ -98,6 +111,15 @@ const chapters = ['Problem', 'What I built', 'Outcome'] as const;
         </li>
       ))}
     </ol>
+
+    {project.gallery ? (
+      <section aria-labelledby="screens-title" class="mt-12">
+        <h2 id="screens-title" class="mb-6 text-xl font-semibold md:text-2xl">
+          Screens
+        </h2>
+        <ScreenGallery screens={project.gallery} />
+      </section>
+    ) : null}
 
     <div class="mt-12 grid gap-8 md:grid-cols-2">
       <div class="flex flex-col gap-3">

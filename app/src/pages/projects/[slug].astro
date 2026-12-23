@@ -1,0 +1,121 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { ArrowLeft } from '@lucide/astro';
+
+import MetricRow from '@/components/projects/MetricRow.astro';
+import NextProject from '@/components/projects/NextProject.astro';
+import ProjectLinks from '@/components/projects/ProjectLinks.astro';
+import TagChips from '@/components/projects/TagChips.astro';
+import Logo from '@/components/ui/Logo.astro';
+import { featuredProjects } from '@/data/projects';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { OG_IMAGES } from '@/lib/pages';
+import { projectJsonLd } from '@/lib/project-seo';
+import { formatPeriod } from '@/utils';
+
+export const getStaticPaths = (() =>
+  featuredProjects.map((project, index) => ({
+    params: { slug: project.slug },
+    props: { index },
+  }))) satisfies GetStaticPaths;
+
+const { index } = Astro.props as { index: number };
+const project = featuredProjects[index]!;
+const next = featuredProjects[(index + 1) % featuredProjects.length]!;
+const { caseStudy } = project;
+const path = `/projects/${project.slug}`;
+const image = OG_IMAGES.project(project.slug, project.name);
+const chapters = ['Problem', 'What I built', 'Outcome'] as const;
+---
+
+<BaseLayout
+  title={project.name}
+  description={project.summary}
+  path={path}
+  image={image}
+  ogType="article"
+  jsonLd={projectJsonLd(project, image.path)}
+>
+  <article class="column pt-12 pb-20 md:pt-16">
+    <a
+      href="/#projects"
+      class="group inline-flex items-center gap-2 font-ui text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <ArrowLeft
+        aria-hidden="true"
+        class="size-3.5 transition-transform duration-300 ease-out-expo group-hover:-translate-x-1 group-focus-visible:-translate-x-1"
+      />
+      All projects
+    </a>
+
+    <header class="mt-10 flex items-start gap-4">
+      <Logo src={project.image} name={project.name} size={48} mono={false} class="size-12" eager />
+      <div class="flex min-w-0 flex-col">
+        <p class="font-mono text-xs text-muted-foreground">
+          {project.org ? <span class="text-foreground/80">{project.org}</span> : null}
+          {project.org ? ' · ' : null}
+          {formatPeriod(project.period.start, project.period.end)}
+        </p>
+        <h1 class="text-3xl font-semibold md:text-5xl">{project.name}</h1>
+        <p class="mt-3 max-w-prose text-lg text-muted-foreground">{project.summary}</p>
+      </div>
+    </header>
+
+    <div class="mt-10 grid gap-8 border-y border-line py-8 md:grid-cols-[1fr_auto]">
+      {project.metrics.length > 0 ? <MetricRow metrics={project.metrics} size="lg" /> : null}
+      <div class="flex flex-col gap-2 md:max-w-60">
+        <p class="label">Role</p>
+        <p class="font-ui text-base font-medium text-foreground">{project.role}</p>
+      </div>
+    </div>
+
+    <ol class="mt-4">
+      {chapters.map((title, i) => (
+        <li class="border-b border-line py-12">
+          <div class="grid gap-4 md:grid-cols-[8rem_1fr] md:gap-8">
+            <div class="flex items-baseline gap-3 md:flex-col md:gap-2">
+              <span class="font-mono text-xs text-tint">{String(i + 1).padStart(2, '0')}</span>
+              <h2 class="text-xl font-semibold md:text-2xl">{title}</h2>
+            </div>
+            <div class="max-w-prose text-base leading-relaxed text-foreground/85 md:text-lg">
+              {title === 'Problem' ? <p>{caseStudy.problem}</p> : null}
+              {title === 'What I built' ? (
+                <ul class="flex flex-col gap-3">
+                  {caseStudy.built.map(item => (
+                    <li class="flex gap-3">
+                      <span
+                        aria-hidden="true"
+                        class="mt-[0.6em] size-1 shrink-0 rounded-full bg-muted-foreground"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {title === 'Outcome' ? <p>{caseStudy.outcome}</p> : null}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <div class="mt-12 grid gap-8 md:grid-cols-2">
+      <div class="flex flex-col gap-3">
+        <p class="label">Stack</p>
+        <TagChips items={project.stack} />
+      </div>
+      {project.links.length > 0 ? (
+        <div class="flex flex-col gap-3">
+          <p class="label">Links</p>
+          <ProjectLinks links={project.links} context={project.name} />
+        </div>
+      ) : null}
+    </div>
+
+    {next.slug !== project.slug ? (
+      <div class="mt-16">
+        <NextProject project={next} />
+      </div>
+    ) : null}
+  </article>
+</BaseLayout>

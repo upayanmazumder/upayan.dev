@@ -1,0 +1,22 @@
+---
+import ExpandableList from '@/components/projects/ExpandableList.astro';
+import ProjectRow from '@/components/projects/ProjectRow.astro';
+import Section from '@/components/shell/Section.astro';
+import { projects } from '@/data/projects';
+
+const INITIAL = 6;
+---
+
+<Section
+  id="more"
+  title="More builds"
+  lead="Smaller products, event platforms, and internal tools."
+>
+  <ExpandableList id="more-builds" count={projects.length} initial={INITIAL}>
+    {projects.map((project, index) => (
+      <li class="border-b border-line last:border-b-0" data-extra={index >= INITIAL || undefined}>
+        <ProjectRow project={project} />
+      </li>
+    ))}
+  </ExpandableList>
+</Section>

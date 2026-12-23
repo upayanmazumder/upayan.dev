@@ -1,0 +1,13 @@
+---
+import FeaturedRow from '@/components/projects/FeaturedRow.astro';
+import Section from '@/components/shell/Section.astro';
+import { featuredProjects } from '@/data/projects';
+---
+
+<Section id="projects" title="Selected work" lead="Three projects I am most proud of.">
+  <ol>
+    {featuredProjects.map(project => (
+      <FeaturedRow project={project} />
+    ))}
+  </ol>
+</Section>

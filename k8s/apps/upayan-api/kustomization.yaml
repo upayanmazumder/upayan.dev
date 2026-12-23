@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: upayan-api
+resources:
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - middleware.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  - state.yaml
+components:
+  - ../../components/namespace-baseline
+generators:
+  - secret-generator.yaml
+images:
+  - name: ghcr.io/upayanmazumder/upayan.dev/api
+    newTag: main
+    digest: sha256:9a5b1d35ece93b9659aba2475b30eda66361ef147c5dfdfc048910e17b0c6582
+    newName: ghcr.io/upayanmazumder/upayan.dev/api

@@ -1,5 +1,3 @@
-'use client';
-
 import { Copy, MapPin } from 'lucide-react';
 
 import { profile } from '@/data/profile';

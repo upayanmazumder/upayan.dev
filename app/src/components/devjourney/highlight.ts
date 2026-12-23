@@ -1,5 +1,7 @@
 import { bundledLanguages, codeToHtml, type ShikiTransformer } from 'shiki';
 
+import { cn } from '@/lib/utils';
+
 const paneBackground: ShikiTransformer = {
   name: 'devjourney:pane-background',
   pre(node) {
@@ -32,4 +34,15 @@ export async function highlight(
     theme: 'github-dark-dimmed',
     transformers: withLineNumbers ? [paneBackground, lineNumbers] : [paneBackground],
   });
+}
+
+/** Classes for the element that holds Shiki's `pre`. */
+export function codeBlockClass(withLineNumbers: boolean, className?: string): string {
+  return cn(
+    'font-mono text-[0.8125rem] leading-6',
+    '[&_pre]:overflow-x-auto [&_pre]:py-4 [&_pre]:font-mono',
+    withLineNumbers ? '[&_pre]:pr-6' : '[&_pre]:px-5',
+    '[&_.ln]:mr-5 [&_.ln]:inline-block [&_.ln]:w-12 [&_.ln]:pr-1 [&_.ln]:text-right [&_.ln]:text-muted-foreground/45 [&_.ln]:select-none',
+    className
+  );
 }

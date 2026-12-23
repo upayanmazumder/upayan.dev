@@ -1,0 +1,57 @@
+---
+import Logo from '@/components/ui/Logo.astro';
+import type { Organization } from '@/data/types';
+import { formatPeriod } from '@/utils';
+
+import { orgSpan } from './org-span';
+import RoleDetails from './RoleDetails.astro';
+
+interface Props {
+  org: Organization;
+}
+
+/* Collapsed community row; opening it shows the org details and every role. */
+const { org } = Astro.props;
+const span = orgSpan(org.roles);
+---
+
+<li class="border-b border-line last:border-b-0">
+  <details class="group/org">
+    <summary
+      data-hover-scope
+      class="flex cursor-pointer list-none items-center gap-3 py-4 [&::-webkit-details-marker]:hidden"
+    >
+      <Logo name={org.name} src={org.logo} size={32} class="size-8" />
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span class="font-ui text-sm font-semibold text-foreground">{org.name}</span>
+        <span class="font-mono text-xs text-muted-foreground">
+          {org.roles[0]?.title} · {formatPeriod(span.start, span.end)}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        class="font-mono text-sm text-muted-foreground transition-transform group-open/org:rotate-45 motion-reduce:transition-none"
+      >
+        +
+      </span>
+    </summary>
+    <div class="flex flex-col gap-4 pb-5 pl-11">
+      <p class="text-sm text-muted-foreground">
+        {[org.about, org.location].filter(Boolean).join(' · ')}
+      </p>
+      {org.href ? (
+        <a
+          href={org.href}
+          target="_blank"
+          rel="noreferrer"
+          class="w-fit font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground"
+        >
+          Visit ↗
+        </a>
+      ) : null}
+      {org.roles.map((role, i) => (
+        <RoleDetails role={role} open={i === 0} />
+      ))}
+    </div>
+  </details>
+</li>

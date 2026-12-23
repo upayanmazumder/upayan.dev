@@ -1,0 +1,17 @@
+---
+import { renderMarkdown } from './markdown';
+
+interface Props {
+  source: string;
+  /** Repo path of the Markdown file, used to resolve relative links. */
+  path: string;
+  /** Raw URL of the Markdown file, used to resolve relative images. */
+  downloadUrl: string | null;
+}
+
+/* GitHub-flavoured Markdown rendered on the server. Raw HTML is not rendered, so repo files cannot inject markup. */
+const { source, path, downloadUrl } = Astro.props;
+const html = await renderMarkdown(source, path, downloadUrl);
+---
+
+<article class="px-5 py-8 md:px-10 md:py-10" set:html={html} />

@@ -1,0 +1,48 @@
+---
+import { ArrowUpRight } from '@lucide/astro';
+
+import Section from '@/components/shell/Section.astro';
+import Logo from '@/components/ui/Logo.astro';
+import { openSource } from '@/data/projects';
+
+import type { ContributionCalendar } from './_top/contributions/fetch-contributions';
+import Contributions from './Contributions.astro';
+import Sponsors from './Sponsors.astro';
+
+interface Props {
+  calendar: ContributionCalendar | null;
+}
+
+const { calendar } = Astro.props;
+---
+
+<Section
+  id="open-source"
+  title="Open source"
+  lead="Projects I contribute to, and my GitHub activity."
+>
+  <ul class="border-t border-line">
+    {openSource.map(item => (
+      <li class="border-b border-line">
+        <a
+          href={item.href}
+          target="_blank"
+          rel="noreferrer"
+          class="group flex items-center gap-4 py-4"
+        >
+          <Logo name={item.name} src={item.icon} size={36} class="size-9" />
+          <span class="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
+            <span class="shrink-0 font-ui text-sm font-semibold text-foreground">{item.name}</span>
+            <span class="text-sm text-muted-foreground">{item.summary}</span>
+          </span>
+          <ArrowUpRight
+            aria-hidden="true"
+            class="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground group-focus-visible:text-foreground"
+          />
+        </a>
+      </li>
+    ))}
+  </ul>
+  <Contributions calendar={calendar} class="mt-8" />
+  <Sponsors class="mt-6" />
+</Section>

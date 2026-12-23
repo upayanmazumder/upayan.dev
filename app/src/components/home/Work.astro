@@ -1,0 +1,13 @@
+---
+import OrgEntry from '@/components/experience/OrgEntry.astro';
+import Section from '@/components/shell/Section.astro';
+import { work } from '@/data/experience';
+---
+
+<Section id="work" title="Experience" lead="Jobs and internships.">
+  <ol class="flex flex-col gap-10">
+    {work.map(org => (
+      <OrgEntry org={org} />
+    ))}
+  </ol>
+</Section>

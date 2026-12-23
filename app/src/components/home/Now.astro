@@ -1,0 +1,9 @@
+---
+import Section from '@/components/shell/Section.astro';
+
+import { NowGrid } from './_top/live/now-grid';
+---
+
+<Section id="now" title="Now" lead="Live from my machine, editor, Discord, and Spotify.">
+  <NowGrid client:visible={{ rootMargin: '100% 0px' }} />
+</Section>

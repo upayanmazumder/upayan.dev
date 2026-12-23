@@ -1,18 +1,15 @@
-'use client';
-
 import { useCallback, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
-import { parseAsStringLiteral, useQueryState } from 'nuqs';
 
 import { certificates } from '@/data/certificates';
 import type { Certificate } from '@/data/types';
+import { responsiveImage } from '@/lib/images';
 import { cn } from '@/lib/utils';
 
 import { formatCertDate } from './format';
 import { Lightbox } from './lightbox';
+import { useGroupParam } from './use-group-param';
 
 const groups = [...new Set(certificates.map(c => c.group))];
-const groupParser = parseAsStringLiteral(groups).withOptions({ scroll: false });
 
 /** Issuer → certificates, in data order (newest first). */
 function byIssuer(list: Certificate[]) {
@@ -22,7 +19,7 @@ function byIssuer(list: Certificate[]) {
 }
 
 export function CertificatesGallery() {
-  const [group, setGroup] = useQueryState('group', groupParser);
+  const [group, setGroup] = useGroupParam(groups);
   const [active, setActive] = useState<number | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -57,7 +54,7 @@ export function CertificatesGallery() {
               key={g ?? 'all'}
               type="button"
               aria-pressed={selected}
-              onClick={() => void setGroup(g)}
+              onClick={() => setGroup(g)}
               className={cn(
                 'rounded-full border px-3.5 py-1.5 font-ui text-xs transition-colors focus-visible:border-tint focus-visible:outline-none',
                 selected
@@ -90,12 +87,14 @@ export function CertificatesGallery() {
                     className="group block w-full overflow-hidden rounded-xl border border-line bg-surface text-left transition-colors hover:border-line-strong focus-visible:border-tint focus-visible:outline-none"
                   >
                     <div className="overflow-hidden bg-surface-2">
-                      <Image
-                        src={encodeURI(cert.image)}
-                        alt=""
+                      <img
+                        {...responsiveImage(encodeURI(cert.image), 1200)}
+                        alt={`${cert.title} certificate from ${cert.issuer}`}
                         width={1200}
                         height={900}
                         sizes="(min-width: 768px) 16rem, (min-width: 640px) 50vw, 100vw"
+                        loading="lazy"
+                        decoding="async"
                         className="h-auto w-full transition-transform group-hover:scale-[1.02] group-focus-visible:scale-[1.02] motion-reduce:transition-none"
                       />
                     </div>

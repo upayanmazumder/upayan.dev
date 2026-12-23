@@ -1,0 +1,16 @@
+---
+import { codeBlockClass, highlight } from './highlight';
+
+interface Props {
+  code: string;
+  language: string;
+  lineNumbers?: boolean;
+  class?: string;
+}
+
+/* Shiki-highlighted code rendered on the server. Shiki escapes the source, so the HTML is safe to inject. */
+const { code, language, lineNumbers = true, class: className } = Astro.props;
+const html = await highlight(code.replace(/\n$/, ''), language, lineNumbers);
+---
+
+<div class={codeBlockClass(lineNumbers, className)} set:html={html} />

@@ -1,8 +1,8 @@
-'use client';
+import { siZedindustries } from 'simple-icons';
 
-import { BrandIcon } from '@/components/ui/brand-icon';
 import { cn } from '@/lib/utils';
 
+import { BrandGlyph } from './brand-glyph';
 import { shortDuration } from './format';
 import { LiveTile, TileSkeleton, TileUnavailable } from './live-tile';
 import type { LivePc, LiveZed } from './types';
@@ -25,7 +25,7 @@ export function ZedTile({ pc, loading, receivedAt, active, className }: ZedTileP
   return (
     <LiveTile
       label="Zed"
-      icon={<BrandIcon icon="siZedindustries" name="Zed" className="size-3.5" />}
+      icon={<BrandGlyph icon={siZedindustries} className="size-3.5" />}
       aside={zed ? (zed.active ? 'Editing now' : 'Last session') : null}
       className={className}
     >

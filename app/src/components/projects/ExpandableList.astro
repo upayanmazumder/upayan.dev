@@ -1,0 +1,57 @@
+---
+import { ChevronDown } from '@lucide/astro';
+
+interface Props {
+  /** Id of the list, for the toggle's `aria-controls`. */
+  id: string;
+  /** Number of rows the slot renders. */
+  count: number;
+  /** Rows shown until expanded. Rows past it carry `data-extra`. */
+  initial: number;
+}
+
+/*
+ * Ruled list that shows `initial` rows until expanded. Without JS every row stays visible: the
+ * hiding rule in globals.css applies only under `html.js`.
+ */
+const { id: listId, count, initial } = Astro.props;
+---
+
+<div class="flex flex-col gap-4" data-expandable>
+  <ul id={listId} data-expandable-list>
+    <slot />
+  </ul>
+  {count > initial ? (
+    <button
+      type="button"
+      aria-expanded="false"
+      aria-controls={listId}
+      data-expandable-toggle
+      data-label-more={`Show all ${count}`}
+      class="group inline-flex w-fit items-center gap-2 rounded-md border border-line px-3 py-1.5 font-ui text-xs font-medium text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground [html:not(.js)_&]:hidden"
+    >
+      <span data-expandable-label>{`Show all ${count}`}</span>
+      <ChevronDown
+        aria-hidden="true"
+        class="size-3.5 transition-transform motion-reduce:transition-none group-aria-expanded:rotate-180"
+      />
+    </button>
+  ) : null}
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-expandable]')) {
+    const list = root.querySelector<HTMLElement>('[data-expandable-list]');
+    const button = root.querySelector<HTMLButtonElement>('[data-expandable-toggle]');
+    const label = root.querySelector<HTMLElement>('[data-expandable-label]');
+    if (!list || !button || !label) continue;
+    button.addEventListener('click', () => {
+      const expanded = button.getAttribute('aria-expanded') === 'true';
+      // Collapsing from far down would leave the reader below a much shorter list.
+      if (expanded && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: 'start' });
+      button.setAttribute('aria-expanded', String(!expanded));
+      root.toggleAttribute('data-expanded', !expanded);
+      label.textContent = expanded ? (button.dataset.labelMore ?? '') : 'Show less';
+    });
+  }
+</script>

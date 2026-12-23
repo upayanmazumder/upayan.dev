@@ -1,0 +1,15 @@
+---
+import NotFound from '@/components/shell/NotFound.astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { OG_IMAGES } from '@/lib/pages';
+---
+
+<BaseLayout
+  title="Not found"
+  description="This page does not exist."
+  path="/404"
+  image={OG_IMAGES.home}
+  noindex
+>
+  <NotFound />
+</BaseLayout>

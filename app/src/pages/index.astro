@@ -1,0 +1,66 @@
+---
+import { fetchContributions } from '@/components/home/_top/contributions/fetch-contributions';
+import About from '@/components/home/About.astro';
+import Communities from '@/components/home/Communities.astro';
+import FeaturedProjects from '@/components/home/FeaturedProjects.astro';
+import Hero from '@/components/home/Hero.astro';
+import MetricsStrip from '@/components/home/MetricsStrip.astro';
+import MorePages from '@/components/home/MorePages.astro';
+import MoreProjects from '@/components/home/MoreProjects.astro';
+import Now from '@/components/home/Now.astro';
+import OpenSource from '@/components/home/OpenSource.astro';
+import Stack from '@/components/home/Stack.astro';
+import Work from '@/components/home/Work.astro';
+import { profile } from '@/data/profile';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { fixedImage } from '@/lib/images';
+import { OG_IMAGES, SITE_DESCRIPTION } from '@/lib/pages';
+import { PERSON_ID, personNode, ref, webPageNode, websiteNode } from '@/lib/seo';
+
+// The GitHub calendar changes between deploys, so this page renders on demand and Vercel caches it
+// for an hour (see `isr` in astro.config.mjs), as the Next.js page revalidated hourly.
+export const prerender = false;
+
+const calendar = await fetchContributions();
+const portrait = fixedImage(profile.photo, 576);
+const jsonLd = [
+  personNode(),
+  websiteNode(SITE_DESCRIPTION),
+  webPageNode({
+    type: 'ProfilePage',
+    path: '/',
+    title: `${profile.name} · ${profile.role}`,
+    description: SITE_DESCRIPTION,
+    image: OG_IMAGES.home.path,
+    extra: { mainEntity: ref(PERSON_ID()), about: ref(PERSON_ID()) },
+  }),
+];
+---
+
+<BaseLayout
+  description={SITE_DESCRIPTION}
+  path="/"
+  image={OG_IMAGES.home}
+  ogType="profile"
+  jsonLd={jsonLd}
+>
+  <link
+    slot="head"
+    rel="preload"
+    as="image"
+    href={portrait.src}
+    imagesrcset={portrait.srcSet}
+    fetchpriority="high"
+  />
+  <Hero />
+  <MetricsStrip calendar={calendar} />
+  <About />
+  <FeaturedProjects />
+  <Work />
+  <OpenSource calendar={calendar} />
+  <MoreProjects />
+  <Communities />
+  <Stack />
+  <MorePages />
+  <Now />
+</BaseLayout>

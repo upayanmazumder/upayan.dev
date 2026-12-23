@@ -1,25 +1,39 @@
-use std::{future::Future, sync::Arc, time::Duration};
+use std::{
+    future::Future,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
 use serde::Serialize;
 use serde_json::Value;
 
 const UNAVAILABLE: &str = "shared state unavailable";
-const CACHE_CLAIM: &str = r#"
+static CACHE_CLAIM: LazyLock<redis::Script> = LazyLock::new(|| {
+    redis::Script::new(
+        r#"
 local cached = redis.call('GET', KEYS[1])
 if cached then return {1, cached} end
 if redis.call('EXISTS', KEYS[2]) == 1 then return {0, ''} end
 local token = redis.call('INCR', KEYS[3])
 redis.call('SET', KEYS[2], tostring(token), 'PX', 30000)
 return {2, tostring(token)}
-"#;
-const CACHE_PUBLISH: &str = r#"
+"#,
+    )
+});
+static CACHE_PUBLISH: LazyLock<redis::Script> = LazyLock::new(|| {
+    redis::Script::new(
+        r#"
 if redis.call('GET', KEYS[2]) ~= ARGV[1] then return 0 end
 redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
 redis.call('DEL', KEYS[2])
 return 1
-"#;
-const INGRESS_ADMIT: &str = r#"
+"#,
+    )
+});
+static INGRESS_ADMIT: LazyLock<redis::Script> = LazyLock::new(|| {
+    redis::Script::new(
+        r#"
 local clock = redis.call('TIME')
 local now = tonumber(clock[1]) * 1000 + math.floor(tonumber(clock[2]) / 1000)
 local previous = tonumber(redis.call('HGET', KEYS[1], 'at')) or now
@@ -31,7 +45,9 @@ if tokens >= 1 then tokens = tokens - 1 else retry = math.ceil((1 - tokens) / 0.
 redis.call('HSET', KEYS[1], 'at', math.max(now, previous), 'tokens', tokens)
 redis.call('PEXPIRE', KEYS[1], 60000)
 return retry
-"#;
+"#,
+    )
+});
 
 /// A multiplexed connection to the namespace's persistent coordinator. Once configured, callers
 /// never fall back to per-process state: outage must not multiply budgets or accept replays.
@@ -92,7 +108,7 @@ impl SharedStore {
     pub async fn admit(&self) -> Result<u64, String> {
         tokio::time::timeout(
             Duration::from_secs(2),
-            redis::Script::new(INGRESS_ADMIT)
+            INGRESS_ADMIT
                 .key(self.key("ingress:api"))
                 .invoke_async(&mut self.connection.clone()),
         )
@@ -120,7 +136,7 @@ impl SharedStore {
         let mut fetch = Some(fetch);
         tokio::time::timeout(Duration::from_secs(25), async {
             loop {
-                let (state, value): (i64, String) = redis::Script::new(CACHE_CLAIM)
+                let (state, value): (i64, String) = CACHE_CLAIM
                     .key(&data_key)
                     .key(&lock_key)
                     .key(&sequence_key)
@@ -150,7 +166,7 @@ impl SharedStore {
                         let lifetime = if result.is_ok() { ttl } else { error_ttl };
                         let payload = serde_json::to_vec(&result)
                             .map_err(|_| "serialization failed".to_owned())?;
-                        let published: i64 = redis::Script::new(CACHE_PUBLISH)
+                        let published: i64 = CACHE_PUBLISH
                             .key(&data_key)
                             .key(&lock_key)
                             .arg(value)

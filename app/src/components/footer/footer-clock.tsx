@@ -1,5 +1,3 @@
-'use client';
-
 import { useLocalTime } from '@/hooks/use-local-time';
 
 export function FooterClock() {

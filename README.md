@@ -1,44 +1,36 @@
-<table width="100%">
-  <tr>
-    <td width="90" align="center" valign="middle">
-      <a href="https://upayan.dev">
-        <img src="docs/avatar.png" width="72" height="72" alt="Upayan Mazumder" />
-      </a>
-    </td>
-    <td align="center" valign="middle">
-      <h1><a href="https://upayan.dev">upayan.dev</a></h1>
-      <p>Upayan Mazumder</p>
-    </td>
-  </tr>
-</table>
+<a href="https://upayan.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
+    <img src="docs/assets/banner-dark.svg" width="100%" alt="Upayan Mazumder. I build web products and the infrastructure that runs them.">
+  </picture>
+</a>
 
-<p>
-  <a href="https://upayan.dev"><img src="https://img.shields.io/badge/website-upayan.dev-14b8a6?style=flat-square" alt="Website" /></a>
+<p align="center">
+  <a href="https://upayan.dev"><img src="https://img.shields.io/badge/website-upayan.dev-a1c2df?style=flat-square" alt="Website" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/upayanmazumder/upayan.dev?style=flat-square&color=gray" alt="License: MIT" /></a>
-  <a href="https://github.com/upayanmazumder/upayan.dev/actions/workflows/api.yml"><img src="https://img.shields.io/github/actions/workflow/status/upayanmazumder/upayan.dev/api.yml?branch=main&label=api&style=flat-square" alt="API Status" /></a>
+  <a href="https://github.com/upayanmazumder/upayan.dev/actions/workflows/api.yml"><img src="https://img.shields.io/github/actions/workflow/status/upayanmazumder/upayan.dev/api.yml?branch=main&label=api&style=flat-square" alt="API status" /></a>
 </p>
 
----
+<p align="center">
+  <a href="https://upayan.dev">Website</a> ·
+  <a href="https://upayan.dev/Upayan_Mazumder_Resume.pdf">Resume</a> ·
+  <a href="https://github.com/upayanmazumder">GitHub</a> ·
+  <a href="https://www.linkedin.com/in/upayanmazumder/">LinkedIn</a> ·
+  <a href="mailto:mail@upayan.dev">Email</a>
+</p>
 
-## Overview
+## On the site
 
-This repository contains the source code for my personal website at [upayan.dev](https://upayan.dev). The project combines my portfolio with a background stats service.
-
-The website displays my projects, verified certificates, and live status tiles. The background service streams my Spotify playback, Discord presence, and computer health metrics to the site.
+- **Work and projects.** What I build, who uses it, and the numbers behind it.
+- **Certificates.** Courses, hackathons, and events, in one gallery.
+- **DevJourney.** Every piece of code I wrote while learning.
+- **Live status.** What I am listening to, my Discord status, the file open in my editor, and whether my computer is on.
 
 ## Documentation
 
-- [Website Guide and Architecture](app/AGENTS.md)
-- [Stats API and PC Health Reporter](api/README.md)
-- [Repository Guidelines](AGENTS.md)
-- [Security Policy](SECURITY.md)
-
-## Dependency checks
-
-Frontend CI runs `pnpm audit --audit-level high` before lint, type, test, and build checks.
-Run this command from `app/`. Keep the security overrides in `app/pnpm-workspace.yaml` and regenerate `app/pnpm-lock.yaml` after an override change.
-The current overrides require `cross-spawn` 7.1.1 or later in the 7.x series and `minimatch` 11.0.7 or later in the 11.x series.
+To run the site or see how it works, start at [docs](docs/README.md).
 
 ## License
 
-This project uses the [MIT License](LICENSE).
+[MIT](LICENSE)

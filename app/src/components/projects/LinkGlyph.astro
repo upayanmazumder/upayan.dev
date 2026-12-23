@@ -1,0 +1,29 @@
+---
+import { Globe } from '@lucide/astro';
+
+import { cn } from '@/lib/utils';
+
+import { linkBrandPath } from './links';
+
+interface Props {
+  href: string;
+  class?: string;
+}
+
+/* Brand glyph for known hosts; a globe for everything else. */
+const { href, class: className } = Astro.props;
+const path = linkBrandPath(href);
+---
+
+{path ? (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    class={cn('size-4 shrink-0', className)}
+  >
+    <path d={path} />
+  </svg>
+) : (
+  <Globe aria-hidden="true" class={cn('size-4 shrink-0', className)} />
+)}

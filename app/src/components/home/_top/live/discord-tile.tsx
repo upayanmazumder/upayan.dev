@@ -1,6 +1,8 @@
-import { BrandIcon } from '@/components/ui/brand-icon';
+import { siDiscord } from 'simple-icons';
+
 import { cn } from '@/lib/utils';
 
+import { BrandGlyph } from './brand-glyph';
 import { DISCORD_STATUS } from './discord-status';
 import { LiveTile, TileSkeleton, TileUnavailable } from './live-tile';
 import type { LiveDiscord } from './types';
@@ -19,7 +21,7 @@ export function DiscordTile({ data, loading, className }: DiscordTileProps) {
   return (
     <LiveTile
       label="Discord"
-      icon={<BrandIcon icon="siDiscord" name="Discord" className="size-3.5" />}
+      icon={<BrandGlyph icon={siDiscord} className="size-3.5" />}
       className={className}
     >
       {loading ? (

@@ -1,0 +1,54 @@
+---
+import { fixedImage } from '@/lib/images';
+import { cn } from '@/lib/utils';
+
+import { brands } from './brand-paths';
+import Monogram from './Monogram.astro';
+
+interface Props {
+  /** Key in `brands`: a simple-icons export name ("siGithub") or a custom key ("linkedin"). */
+  icon?: string;
+  /** Used for the monogram fallback and the accessible label. */
+  name: string;
+  class?: string;
+  /** Decorative icons are hidden from assistive tech. */
+  decorative?: boolean;
+}
+
+/*
+ * Monochrome brand glyph that inherits `currentColor`, switching to the brand colour while its
+ * interactive container is hovered or focused (see `[data-brand]` in globals.css). Image brands stay
+ * grayscale until the same hover (`[data-mono]`). Falls back to a monogram.
+ */
+const { icon, name, class: className, decorative = true } = Astro.props;
+const brand = icon ? brands[icon] : undefined;
+---
+
+{!brand ? (
+  <Monogram name={name} class={className} />
+) : 'src' in brand ? (
+  <img
+    {...fixedImage(brand.src, 32)}
+    alt={decorative ? '' : name}
+    width={32}
+    height={32}
+    loading="lazy"
+    decoding="async"
+    data-mono
+    aria-hidden={decorative || undefined}
+    class={cn('size-4 shrink-0 rounded-[25%] object-contain', className)}
+  />
+) : (
+  <svg
+    data-brand
+    style={{ '--brand': brand.color }}
+    viewBox={brand.viewBox ?? '0 0 24 24'}
+    fill="currentColor"
+    class={cn('size-4 shrink-0', className)}
+    role={decorative ? undefined : 'img'}
+    aria-hidden={decorative || undefined}
+    aria-label={decorative ? undefined : name}
+  >
+    <path d={brand.path} />
+  </svg>
+)}

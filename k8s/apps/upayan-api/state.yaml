@@ -1,0 +1,164 @@
+# Dedicated Valkey for upayan-api shared state: PC/replay reports, provider caches and their leases,
+# DevJourney cache/quota/cooldown, and the global ingress admission bucket. One pod on `vps`;
+# the API fails closed (503 / not ready) while it is down. No public Service and no Ingress.
+#
+# Bounded: maxmemory 96 MiB with `noeviction`, so a full store rejects writes (the API fails closed)
+# instead of silently dropping quota or admission keys. AOF (`always`) on a 1 GiB local-path PVC on
+# the root disk: survives pod restarts, not node loss, and is not in the restic backup classes.
+# The password never appears in args or logs: the shell writes it into an include file on an
+# in-memory emptyDir, and probes authenticate through REDISCLI_AUTH.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: upayan-api-state-config
+  namespace: upayan-api
+data:
+  valkey.conf: |
+    bind * -::*
+    port 6379
+    protected-mode yes
+    dir /data
+    appendonly yes
+    appendfsync always
+    save ""
+    maxmemory 96mb
+    maxmemory-policy noeviction
+    include /run/valkey/auth.conf
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: upayan-api-state-data
+  namespace: upayan-api
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  # Explicit class: never a billable hcloud volume (see smart-home-system-api's PVC for why).
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: upayan-api-state
+  namespace: upayan-api
+spec:
+  type: ClusterIP
+  selector:
+    app: upayan-api-state
+  ports:
+    - name: valkey
+      port: 6379
+      targetPort: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: upayan-api-state
+  namespace: upayan-api
+spec:
+  serviceName: upayan-api-state
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: upayan-api-state
+  template:
+    metadata:
+      labels:
+        app: upayan-api-state
+      annotations:
+        # Roll Valkey when its config changes.
+        upayan.dev/config-version: "1"
+    spec:
+      priorityClassName: low-priority
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [vps]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: valkey
+          image: index.docker.io/valkey/valkey:9.0.8-alpine@sha256:872ac731782f040b1ce95c35b67e48bdcaaee7f229a314378e3124877940803a
+          imagePullPolicy: IfNotPresent
+          command: [/bin/sh, -c]
+          args:
+            - umask 077; printf 'requirepass %s\n' "$VALKEY_PASSWORD" > /run/valkey/auth.conf; exec valkey-server /etc/valkey/valkey.conf
+          ports:
+            - name: valkey
+              containerPort: 6379
+          env:
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: upayan-api-state
+                  key: VALKEY_PASSWORD
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: upayan-api-state
+                  key: VALKEY_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          startupProbe:
+            exec:
+              command: [/bin/sh, -c, "valkey-cli -h 127.0.0.1 ping | grep -qx PONG"]
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [/bin/sh, -c, "valkey-cli -h 127.0.0.1 ping | grep -qx PONG"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: [/bin/sh, -c, "valkey-cli -h 127.0.0.1 ping | grep -qx PONG"]
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 4
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/valkey
+              readOnly: true
+            - name: auth
+              mountPath: /run/valkey
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: upayan-api-state-data
+        - name: config
+          configMap:
+            name: upayan-api-state-config
+        - name: auth
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi

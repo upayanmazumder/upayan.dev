@@ -1,0 +1,35 @@
+---
+import { fixedImage } from '@/lib/images';
+import { cn } from '@/lib/utils';
+
+import Monogram from './Monogram.astro';
+
+interface Props {
+  name: string;
+  src?: string;
+  class?: string;
+  size?: number;
+  /** Grayscale until the surrounding interactive container is hovered or focused. */
+  mono?: boolean;
+  /** Above-the-fold logos load eagerly. */
+  eager?: boolean;
+}
+
+/* Organization or project logo image; monogram when no file exists yet. */
+const { name, src, class: className, size = 40, mono = true, eager = false } = Astro.props;
+---
+
+{src ? (
+  <img
+    {...fixedImage(src, size)}
+    alt=""
+    width={size}
+    height={size}
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+    data-mono={mono ? '' : undefined}
+    class={cn('shrink-0 rounded-[25%] border border-line object-cover', className)}
+  />
+) : (
+  <Monogram name={name} class={cn('text-[0.8rem]', className)} />
+)}

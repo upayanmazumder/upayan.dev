@@ -5,7 +5,7 @@ import { featuredProjects } from '@/data/projects';
 ---
 
 <Section id="projects" title="Selected work" lead="Three projects I am most proud of." stacked>
-  <ol>
+  <ol class="grid gap-8 md:grid-cols-3 md:gap-6">
     {featuredProjects.map(project => (
       <FeaturedShowcase project={project} />
     ))}

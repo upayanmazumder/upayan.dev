@@ -10,41 +10,44 @@ interface Props {
   project: FeaturedProject;
 }
 
-/* Featured project with a large screenshot; the title link covers the block and the icon links sit above it. */
+/* Featured project card: screenshot beside the text on phones, above it on wider screens.
+   The title link covers the card and the icon links sit above it. */
 const { project } = Astro.props;
 ---
 
-<li
-  data-hover-scope
-  class="group relative grid gap-6 border-b border-line py-8 first:pt-0 last:border-b-0 last:pb-0 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-center lg:gap-10"
->
+<li data-hover-scope class="group relative flex gap-4 md:flex-col">
   <img
     {...responsiveImage(project.screenshot.src, 1440)}
-    sizes="(min-width: 1216px) 43rem, (min-width: 1024px) 60vw, 100vw"
+    sizes="(min-width: 1216px) 23rem, (min-width: 768px) 33vw, 7rem"
     alt={project.screenshot.alt}
     width={1440}
     height={900}
     loading="lazy"
     decoding="async"
-    class="aspect-[16/10] w-full rounded-xl border border-line bg-surface object-cover object-top transition-colors group-hover:border-line-strong motion-reduce:transition-none"
+    class="aspect-[16/10] w-28 shrink-0 self-start rounded-lg border border-line bg-surface object-cover object-top transition-colors group-hover:border-line-strong motion-reduce:transition-none md:w-full md:rounded-xl"
   />
-  <div class="flex min-w-0 flex-col gap-3">
+  <div class="flex min-w-0 flex-1 flex-col gap-2">
     <p class="font-mono text-xs text-muted-foreground">
-      {[project.org, project.role, formatPeriod(project.period.start, project.period.end)]
-        .filter(Boolean)
-        .join(' · ')}
+      {[project.org, project.role].filter(Boolean).join(' · ')}
     </p>
-    <h3 class="text-2xl font-semibold md:text-3xl">
+    <h3 class="text-lg font-semibold">
       <a
         href={`/projects/${project.slug}`}
         data-astro-prefetch
-        class="after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-tint"
+        class="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-tint"
       >
         {project.name}
       </a>
     </h3>
-    <p class="text-muted-foreground">{project.summary}</p>
-    <TagChips items={project.stack} size="xs" />
-    <IconLinks links={project.links} name={project.name} class="gap-1" />
+    <p class="text-sm text-muted-foreground">{project.summary}</p>
+    <div class="hidden md:block">
+      <TagChips items={project.stack} size="xs" />
+    </div>
+    <div class="mt-auto flex min-h-7 flex-wrap items-center justify-between gap-x-3">
+      <p class="font-mono text-xs text-muted-foreground">
+        {formatPeriod(project.period.start, project.period.end)}
+      </p>
+      <IconLinks links={project.links} name={project.name} />
+    </div>
   </div>
 </li>

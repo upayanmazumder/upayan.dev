@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useRef, type CSSProperties } from 'react';
 
 import { useInViewport } from '@/hooks/use-active';

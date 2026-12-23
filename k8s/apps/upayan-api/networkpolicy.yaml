@@ -1,0 +1,54 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: upayan-api-default-deny-ingress
+  namespace: upayan-api
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: upayan-api-ingress
+  namespace: upayan-api
+spec:
+  podSelector:
+    matchLabels:
+      app: upayan-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# Valkey accepts 6379 from the API pods only. The default-deny above covers everything else,
+# including Traefik: the store has no Ingress and no public Service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: upayan-api-state-ingress
+  namespace: upayan-api
+spec:
+  podSelector:
+    matchLabels:
+      app: upayan-api-state
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: upayan-api
+      ports:
+        - protocol: TCP
+          port: 6379

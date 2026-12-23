@@ -1,0 +1,35 @@
+---
+import { ArrowUpRight, CloudOff } from '@lucide/astro';
+
+import { REPO_URL } from './paths';
+import { actionClass } from './styles';
+
+interface Props {
+  reason: 'config' | 'upstream';
+  path: string;
+}
+
+const { reason, path } = Astro.props;
+const githubHref = path
+  ? `${REPO_URL}/tree/HEAD/${path.split('/').map(encodeURIComponent).join('/')}`
+  : REPO_URL;
+---
+
+<div role="status" class="flex flex-col items-center gap-4 px-6 py-20 text-center">
+  <span class="grid size-11 place-items-center rounded-full border border-line bg-surface-2">
+    <CloudOff aria-hidden="true" class="size-5 text-muted-foreground" />
+  </span>
+  <div class="flex flex-col gap-1.5">
+    <p class="font-ui font-semibold">The file browser is unavailable right now.</p>
+    <p class="max-w-sm text-sm text-muted-foreground">
+      {reason === 'config'
+        ? 'This copy of the site is not connected to the repository.'
+        : 'GitHub did not answer. Try again in a few minutes.'}{' '}
+      The code is still on GitHub.
+    </p>
+  </div>
+  <a href={githubHref} target="_blank" rel="noreferrer" class={actionClass}>
+    Open DevJourney on GitHub
+    <ArrowUpRight aria-hidden="true" class="size-3.5" />
+  </a>
+</div>

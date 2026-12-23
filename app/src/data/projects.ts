@@ -15,6 +15,10 @@ export const featuredProjects: FeaturedProject[] = [
     ],
     stack: ['Next.js', 'TypeScript', 'PostgreSQL', 'Cloud hosting'],
     image: '/projects/papers-codechef.webp',
+    screenshot: {
+      src: '/projects/screens/papers.webp',
+      alt: 'Papers home page with subject search and upcoming exams',
+    },
     links: [
       { label: 'Visit', href: 'https://papers.codechefvit.com' },
       { label: 'Source', href: 'https://github.com/CodechefVIT/papers-codechef' },
@@ -42,6 +46,10 @@ export const featuredProjects: FeaturedProject[] = [
     metrics: [],
     stack: ['Next.js', 'Go', 'FastAPI', 'PostgreSQL', 'Redis', 'Kubernetes', 'ArgoCD', 'KEDA'],
     image: '/projects/vcap.webp',
+    screenshot: {
+      src: '/projects/screens/vcap.webp',
+      alt: 'VCAP landing page with a login button over a grid of tiles',
+    },
     links: [],
     caseStudy: {
       problem:
@@ -66,6 +74,28 @@ export const featuredProjects: FeaturedProject[] = [
     metrics: [],
     stack: ['Go', 'Kubernetes', 'Docker', 'CI/CD'],
     image: '/projects/kargo.webp',
+    screenshot: {
+      src: '/projects/screens/kargo.webp',
+      alt: 'Kargo landing page with Get Started and Documentation buttons',
+    },
+    gallery: [
+      {
+        src: '/projects/screens/kargo-dockerfile.webp',
+        alt: 'Kargo dialog with a generated Dockerfile for a GitHub repository',
+      },
+      {
+        src: '/projects/screens/kargo-applications.webp',
+        alt: 'Kargo applications list with one online and one offline app',
+      },
+      {
+        src: '/projects/screens/kargo-resources.webp',
+        alt: 'Kargo form for CPU, memory, and storage requests and limits',
+      },
+      {
+        src: '/projects/screens/kargo-logs.webp',
+        alt: 'Kargo log viewer with pod and level filters',
+      },
+    ],
     links: [
       { label: 'Visit', href: 'https://kargo.upayan.dev' },
       { label: 'Backend', href: 'https://github.com/GDGVIT/kargo-backend' },

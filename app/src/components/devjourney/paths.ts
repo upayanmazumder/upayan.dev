@@ -6,6 +6,15 @@ export function hrefFor(path: string): string {
   return path ? `${ROOT_HREF}/${path.split('/').map(encodeURIComponent).join('/')}` : ROOT_HREF;
 }
 
+/** Breadcrumb trail from the DevJourney root to `path`. */
+export function crumbsFor(path: string): { label: string; path: string }[] {
+  const segments = path ? path.split('/') : [];
+  return [
+    { label: 'DevJourney', path: '' },
+    ...segments.map((label, index) => ({ label, path: segments.slice(0, index + 1).join('/') })),
+  ];
+}
+
 export function parentOf(path: string): string {
   const cut = path.lastIndexOf('/');
   return cut === -1 ? '' : path.slice(0, cut);

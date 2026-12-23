@@ -1,0 +1,62 @@
+---
+import { ArrowUpRight, Heart } from '@lucide/astro';
+
+import { profile } from '@/data/profile';
+import { sponsors } from '@/data/site';
+import { fixedImage } from '@/lib/images';
+import { cn } from '@/lib/utils';
+
+interface Props {
+  class?: string;
+}
+
+/* People who sponsor the work, and a link to sponsor it. */
+const { class: className } = Astro.props;
+---
+
+<div class={cn('flex flex-wrap items-center gap-x-4 gap-y-2 text-sm', className)}>
+  <span class="label">Sponsors</span>
+  {sponsors.map(s => {
+    const body = (
+      <>
+        <img
+          data-mono
+          {...fixedImage(encodeURI(s.logo), 20)}
+          alt=""
+          width={20}
+          height={20}
+          loading="lazy"
+          decoding="async"
+          class="size-5 rounded-full object-cover"
+        />
+        {s.name}
+        <span class="font-mono text-xs text-muted-foreground">{s.handle}</span>
+      </>
+    );
+    return s.href ? (
+      <a
+        data-hover-scope
+        href={s.href}
+        target="_blank"
+        rel="noreferrer"
+        class="inline-flex items-center gap-2 transition-colors hover:text-foreground focus-visible:text-foreground"
+      >
+        {body}
+      </a>
+    ) : (
+      <span data-hover-scope class="inline-flex items-center gap-2">
+        {body}
+      </span>
+    );
+  })}
+  <a
+    href={profile.githubSponsors}
+    target="_blank"
+    rel="noreferrer"
+    class="ml-auto inline-flex items-center gap-1 font-ui text-xs text-muted-foreground transition-colors hover:text-foreground"
+  >
+    <Heart aria-hidden="true" class="size-3.5" />
+    Sponsor me
+    <ArrowUpRight aria-hidden="true" class="size-3" />
+  </a>
+</div>

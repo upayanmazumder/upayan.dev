@@ -1,0 +1,23 @@
+---
+import { cn } from '@/lib/utils';
+
+import type { RepoEntry } from './contents';
+import { iconFor } from './icons';
+
+interface Props {
+  entry: Pick<RepoEntry, 'name' | 'type'>;
+  class?: string;
+}
+
+const { entry, class: className } = Astro.props;
+const Icon = iconFor(entry);
+---
+
+<Icon
+  aria-hidden="true"
+  class={cn(
+    'size-4 shrink-0',
+    entry.type === 'dir' ? 'text-tint' : 'text-muted-foreground',
+    className
+  )}
+/>

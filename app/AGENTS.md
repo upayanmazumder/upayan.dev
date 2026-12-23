@@ -1,33 +1,24 @@
-# Next Frontend Plus Template — Agent Guide
+# Website — Agent Guide
 
 > Coding-agent reference for this repo. Keep it current when adding tools, scripts, or conventions.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
----
+>
+> Human docs for the website: [docs/website.md](../docs/website.md). Index: [docs/README.md](../docs/README.md).
 
 ## Project Overview
 
-Next.js 16 (App Router) production-ready starter with:
+Astro 7 site with React 19 islands:
 
-- **Tailwind CSS v4** — utility-first styling, `@custom-variant dark` for class-based dark mode
-- **shadcn/ui** — component primitives via `@base-ui/react`
-- **next-themes** — system/light/dark theme switching
-- **TanStack Query v5** — async server state with SSR prefetch support
+- **Astro** — static-first pages in `src/pages/`; on-demand pages opt out with `export const prerender = false`
+- **@astrojs/vercel** — Vercel adapter: one-hour ISR for the home page, Vercel Image Optimization, and the serverless function for DevJourney and `/api/live`
+- **@astrojs/react** — islands for interactive UI only, with the React Compiler on
+- **Tailwind CSS v4** — utility-first styling through `@tailwindcss/vite`; the site is dark only
+- **Astro fonts** — self-hosted Fontsource files, preloaded, with metric-matched fallbacks (`fonts` in `astro.config.mjs`)
+- **TanStack Query v5** — the live status poll, shared by every island through one browser `QueryClient`
 - **Axios** — HTTP client with typed error normalisation
-- **t3-env + Zod v4** — build-time environment validation
-- **React Hook Form + Zod v4** — type-safe forms via `useZodForm`
+- **t3-env + Zod v4** — environment validation (`@t3-oss/env-core`)
 - **Sonner** — themed toast notifications
-- **nuqs** — type-safe URL search params (requires `NuqsAdapter` in layout)
-- **date-fns v4 + nanoid** — date formatting and ID generation
+- **Shiki + unified** — DevJourney code highlighting and Markdown rendering on the server
+- **Satori + resvg** — Open Graph images rendered at build time
 - **Vitest + Testing Library** — unit and component tests
 - **ESLint + Prettier** — linting and formatting enforced in CI and pre-commit
 
@@ -36,45 +27,29 @@ Next.js 16 (App Router) production-ready starter with:
 ## Directory Structure
 
 ```
+astro.config.mjs        # Rendering, ISR, redirects, image sizes, and fonts
+vercel.json             # Tells Vercel this is an Astro project
+scripts/                # preview.mjs (serve .vercel/output locally), smoke.mjs (route checks)
 src/
-  env.ts                # t3-env schema — import here, never read process.env directly
-  app/                  # Next.js App Router pages and layouts
-    layout.tsx          # Root layout — providers live here
-    page.tsx            # Home page
+  env.ts                # Server environment — import here, never read process.env directly
+  pages/                # Routes. Files that are not routes do not belong here (tests included)
+  layouts/
+    BaseLayout.astro    # <head> (title, description, canonical, Open Graph, JSON-LD, fonts) and page shell
+  server/               # Logic behind endpoints (live proxy, llms.txt, robots, sitemap, manifest, OG cards)
   components/
-    providers/          # Client-side React context providers
-      query-provider.tsx
-      theme-provider.tsx
-      index.ts          # Barrel export
-    ui/                 # shadcn-style primitive components
-      button.tsx
-      sonner.tsx        # Themed <Toaster>
-  api/                  # HTTP layer
-    client.ts           # axios instance `api` + createApiClient()
-    errors.ts           # ApiError class, isApiError(), toApiError()
-    request.ts          # request<S>() — typed, optionally schema-validated
-    index.ts            # Barrel export
-  lib/                  # Cross-cutting utilities (no side effects, tree-shakeable)
-    utils.ts            # cn() — clsx + tailwind-merge
+    shell/              # Section.astro, NotFound.astro
+    ui/                 # BrandIcon.astro, Logo.astro, Monogram.astro; brand-icon.tsx for islands
+    home/ footer/ ...   # Astro sections; *.tsx files in them are islands
+  api/                  # HTTP layer (axios client, errors, stats API client)
+  lib/
+    seo.ts              # Canonical URLs and JSON-LD builders
+    images.ts           # Vercel Image Optimization URLs for files in public/
+    og.tsx              # Open Graph card frame and renderer
     query.ts            # makeQueryClient(), getQueryClient(), createQueryKeys()
-  hooks/                # Cross-cutting use* hooks (≥3 consumers or truly shared)
-    use-mounted.ts
-    use-zod-form.ts     # useZodForm(schema, options) — RHF + zodResolver
-  schemas/              # Shared Zod schemas
-    common.ts           # emailSchema, paginationSchema, paginatedResponseSchema, …
-    index.ts
-  utils/                # Pure utility functions
-    date.ts             # formatDate, formatDateTime, formatRelativeDate, timeAgo
-    id.ts               # nanoid re-export
-    index.ts
-  constants/            # App-wide constants (no logic)
-    api.ts              # API_TIMEOUT_MS, QUERY_STALE_TIME_MS, QUERY_GC_TIME_MS
-    env.ts              # IS_PRODUCTION, IS_DEVELOPMENT, IS_TEST
-    index.ts
-  types/                # Cross-cutting TypeScript interfaces
-    index.ts            # ApiResponse<T>, PaginatedResponse<T>, ApiErrorData
-  test/
-    setup.ts            # Vitest global setup (@testing-library/jest-dom)
+    utils.ts            # cn() — clsx + tailwind-merge
+  styles/globals.css    # Tailwind entry, design tokens, global rules
+  hooks/ schemas/ utils/ constants/ types/
+  test/setup.ts         # Vitest global setup (@testing-library/jest-dom)
 ```
 
 Feature-specific hooks, types, and helpers should be colocated with their feature. Use `src/hooks/`, `src/types/`, and `src/schemas/` only for cross-cutting concerns used in three or more places.
@@ -85,14 +60,15 @@ Feature-specific hooks, types, and helpers should be colocated with their featur
 
 | Script              | What it does                 |
 | ------------------- | ---------------------------- |
-| `pnpm dev`          | Start dev server (Turbopack) |
-| `pnpm build`        | Production build             |
-| `pnpm start`        | Serve production build       |
+| `pnpm dev`          | Start the Astro dev server   |
+| `pnpm build`        | Production build (Vercel)    |
+| `pnpm preview`      | Serve the build locally      |
+| `pnpm smoke`        | Check built routes and SEO   |
 | `pnpm lint`         | ESLint                       |
 | `pnpm lint:fix`     | ESLint with auto-fix         |
 | `pnpm format`       | Prettier write               |
 | `pnpm format:check` | Prettier check (used in CI)  |
-| `pnpm type-check`   | `tsc --noEmit`               |
+| `pnpm type-check`   | `astro check` (TS and Astro) |
 | `pnpm test`         | Vitest run (single pass)     |
 | `pnpm test:watch`   | Vitest in watch mode         |
 
@@ -131,7 +107,7 @@ Prettier auto-sorts on every format pass. The enforced order is:
 
 ```
 react / react-dom
-next and next/*
+astro and astro:*
 
 <third-party packages>
 
@@ -147,18 +123,22 @@ Blank lines between each group are auto-inserted — do not add them by hand.
 - `prettier-plugin-tailwindcss` auto-sorts utility classes on format. Never sort by hand.
 - Use `cn()` for conditional or merged class strings.
 - Use `cva()` for components with variant axes.
-- CSS variables for design tokens live in `src/app/globals.css` — do not inline raw colours.
+- CSS variables for design tokens live in `src/styles/globals.css` — do not inline raw colours.
 
 ### Components
 
-- Named exports only — no default exports for components.
-- Barrel `index.ts` in every component folder. Consumers import from the folder, not the file.
-- Props via `interface Props extends …` — extend a base type where applicable.
-- `'use client'` at the top only when the component genuinely needs interactivity. Default to Server Components.
+- Static UI is an Astro component (`PascalCase.astro`, `interface Props`, `class` prop). Default to Astro.
+- React only for genuinely interactive UI, used as an island with a `client:*` directive in an `.astro` file. Prefer `client:visible` (with a `rootMargin`) or `client:idle`; use `client:load` only for above-the-fold controls. React files are `kebab-case.tsx` with named exports.
+- Island props must be serializable. An island cannot contain another island; compose islands in `.astro` files.
+- There are no global React providers. Islands are separate React roots: share state through modules (`getQueryClient()`, sonner's `toast`), not context.
+- A small behaviour that needs no React state (e.g. `ExpandableList`) is a `<script>` in its Astro component.
+- Logic shared by an Astro component and an island goes in a `.ts` file next to them (e.g. `ui/monogram.ts`).
+- Internal page links that are likely next get `data-astro-prefetch`.
 
 ### Environment Variables
 
-- Never read `process.env` directly. Import from `@/env` to get type-safe, validated values.
+- Never read `process.env` directly. Import from `@/env` to get type-safe, validated values. `@/env` is server only: islands must not import it.
+- `API_URL` is read at request time by on-demand routes and at build time by prerendered pages. `SITE_URL` sets canonical URLs.
 - Set `SKIP_ENV_VALIDATION=true` in CI to bypass validation without supplying real secrets.
 
 ### HTTP / API
@@ -170,8 +150,8 @@ Blank lines between each group are auto-inserted — do not add them by hand.
 ### Data Fetching (TanStack Query)
 
 - Define query keys with `createQueryKeys(entity)` from `@/lib/query`. Colocate the result with the feature's API module.
-- Server-side prefetch: `getQueryClient()` → `prefetchQuery` → `<HydrationBoundary state={dehydrate(qc)}>`.
-- Client components use `useQuery`, `useMutation`, `useSuspenseQuery` from `@tanstack/react-query`.
+- Islands pass `getQueryClient()` as the second argument to `useQuery`, so islands on one page share one cache and one poll.
+- Server data for pages is fetched in Astro frontmatter and passed down as props.
 - The TanStack Query ESLint plugin (`@tanstack/eslint-plugin-query`) enforces exhaustive query keys.
 
 ### Forms
@@ -183,27 +163,27 @@ Blank lines between each group are auto-inserted — do not add them by hand.
 ### Notifications (Sonner)
 
 - Import `toast` from `sonner` and call directly. No wrapper needed.
-- `<Toaster />` in `layout.tsx` handles positioning, theming, and stacking automatically.
+- The `<Toaster client:idle />` island in `BaseLayout.astro` handles positioning, theming, and stacking.
 
-### URL State (nuqs)
+### URL State
 
-- Use `useQueryState` and `parseAs*` parsers from `nuqs` in client components.
-- `NuqsAdapter` in `layout.tsx` is required — it is already wired.
+- The certificate filter keeps `?group=` in the URL with `useGroupParam` (`useSyncExternalStore`), so the prerendered HTML and the first client render match.
 
-### Adding a Provider
+### SEO
 
-1. Create `src/components/providers/<name>.tsx` with `'use client'` at the top.
-2. Export from `src/components/providers/index.ts`.
-3. Compose it inside the hierarchy in `src/app/layout.tsx`.
+- Every page passes `title`, `description`, `path`, and `image` to `BaseLayout`, which writes the canonical URL, Open Graph and Twitter tags, and JSON-LD.
+- Build JSON-LD with `src/lib/seo.ts`; give nodes `@id`s and reference the person and website by id.
+- Each page has exactly one `h1`. `pnpm smoke` checks this and the head tags.
+
+### Images
+
+- Files stay in `public/`. Use `fixedImage`, `responsiveImage`, or `imageUrl` from `@/lib/images` with an explicit `width` and `height` on the element; production builds route them through Vercel Image Optimization at the widths in `src/lib/image-widths.mjs`.
 
 ---
 
 ## Theming
 
-Dark mode is class-based (`@custom-variant dark (&:is(.dark *))`). `next-themes` stamps `.dark` on `<html>` before hydration — no flash.
-
-- Default theme: `system` — follows `prefers-color-scheme` automatically.
-- Use `useMounted()` from `src/hooks/use-mounted.ts` to guard any client-only rendering (e.g. reading `useTheme()` before hydration).
+The site is dark only. `BaseLayout.astro` puts `.dark` on `<html>`, and `globals.css` sets `color-scheme: dark`.
 
 ---
 
@@ -225,7 +205,7 @@ Loops, intervals, rAF callbacks, pointer listeners, and polling must stop when o
 
 `useNow(since, intervalMs, enabled)` in `components/home/_top/live/use-now.ts` accepts an `enabled` flag driven by `useActive`.
 
-Below-the-fold widgets use `NearWidget` to retain server-rendered text and links until interaction code loads. Keep each fallback the same height as its interactive view.
+Below-the-fold islands hydrate with `client:visible` and a `rootMargin`, so their server-rendered HTML stays in place until their code loads near the viewport. Keep the server render the same height as the interactive view.
 
 ## Testing
 
@@ -260,10 +240,10 @@ Scope is optional, lowercase, single word.
 
 The active workflows live at the repository root in `.github/workflows/`.
 
-| File                 | Trigger                            | Checks                                             |
-| -------------------- | ---------------------------------- | -------------------------------------------------- |
-| `frontend-check.yml` | Every PR and app changes on `main` | Install, lint, format, type-check, test, and build |
-| `api.yml`            | Every PR and API changes on `main` | Rust checks, then publish only on `main`           |
+| File                 | Trigger                            | Checks                                                           |
+| -------------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| `frontend-check.yml` | Every PR and app changes on `main` | Install, audit, lint, format, type-check, test, build, and smoke |
+| `api.yml`            | Every PR and API changes on `main` | Rust checks, then publish only on `main`                         |
 
 The root `.husky/pre-commit` hook formats staged frontend files. Other repository files do not use frontend hooks. CI uses `SKIP_ENV_VALIDATION=true` and does not install Husky hooks.
 

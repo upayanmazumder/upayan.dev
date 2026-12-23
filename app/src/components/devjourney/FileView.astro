@@ -1,0 +1,73 @@
+---
+import { ArrowUpRight, Download } from '@lucide/astro';
+
+import CodeBlock from './CodeBlock.astro';
+import type { RepoFile } from './contents';
+import { CopyButton } from './copy-button';
+import EntryIcon from './EntryIcon.astro';
+import { bodyFor } from './file-body';
+import MarkdownView from './MarkdownView.astro';
+import { formatBytes, languageFor } from './paths';
+import { actionClass } from './styles';
+
+interface Props {
+  file: RepoFile;
+}
+
+const { file } = Astro.props;
+const body = bodyFor(file);
+const language = languageFor(file.name);
+---
+
+<header class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
+  <div class="flex min-w-0 items-center gap-2.5">
+    <EntryIcon entry={file} />
+    <h1 class="truncate font-mono text-sm font-medium tracking-normal">{file.name}</h1>
+    <span class="font-mono text-xs text-muted-foreground">{formatBytes(file.size)}</span>
+    {body.kind === 'text' ? <span class="hidden label sm:inline">{language}</span> : null}
+  </div>
+  <div class="flex items-center gap-2">
+    {body.kind === 'text' || body.kind === 'markdown' ? (
+      <CopyButton client:idle text={body.text} />
+    ) : null}
+    {file.download_url && body.kind !== 'download' ? (
+      <a href={file.download_url} target="_blank" rel="noreferrer" class={actionClass}>
+        Raw
+      </a>
+    ) : null}
+    {file.html_url ? (
+      <a href={file.html_url} target="_blank" rel="noreferrer" class={actionClass}>
+        Open on GitHub
+        <ArrowUpRight aria-hidden="true" class="size-3.5" />
+      </a>
+    ) : null}
+  </div>
+</header>
+
+{body.kind === 'text' ? <CodeBlock code={body.text} language={language} /> : null}
+{body.kind === 'markdown' ? (
+  <MarkdownView source={body.text} path={file.path} downloadUrl={file.download_url} />
+) : null}
+{body.kind === 'image' && file.download_url ? (
+  <div class="grid place-items-center p-6 md:p-10">
+    {/* Repo images are remote and unsized, so they are not resized. */}
+    <img
+      src={file.download_url}
+      alt={file.name}
+      class="max-h-[70vh] max-w-full rounded-lg border border-line"
+    />
+  </div>
+) : null}
+{body.kind === 'download' || (body.kind === 'image' && !file.download_url) ? (
+  <div class="flex flex-col items-center gap-4 px-5 py-16 text-center">
+    <p class="text-sm text-muted-foreground">
+      {body.kind === 'download' ? body.reason : 'This image has no download link.'}
+    </p>
+    {file.download_url ? (
+      <a href={file.download_url} download={file.name} class={actionClass}>
+        <Download aria-hidden="true" class="size-3.5" />
+        Download {file.name}
+      </a>
+    ) : null}
+  </div>
+) : null}

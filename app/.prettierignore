@@ -1,4 +1,7 @@
 # Ignore artifacts:
 build
+dist
+.astro
+.vercel
 coverage
 pnpm-lock.yaml

@@ -1,0 +1,42 @@
+---
+import Logo from '@/components/ui/Logo.astro';
+import type { Project } from '@/data/types';
+
+import IconLinks from './IconLinks.astro';
+import { linkAttributes } from './links';
+
+interface Props {
+  project: Project;
+}
+
+/* Compact list row: logo, name, a one-line summary, and link icons. The whole row opens the first link. */
+const { project } = Astro.props;
+const [primary] = project.links;
+---
+
+<div data-hover-scope class="relative flex items-center gap-3 py-3">
+  <Logo name={project.name} src={project.icon} size={28} class="size-7" />
+  <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+    <h3 class="flex min-w-0 items-baseline gap-2 font-ui text-sm font-semibold tracking-normal text-foreground">
+      {primary ? (
+        <a
+          {...linkAttributes(primary.href)}
+          class="truncate after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-tint"
+        >
+          {project.name}
+        </a>
+      ) : (
+        <span class="truncate">{project.name}</span>
+      )}
+      {project.org ? (
+        <span class="hidden shrink-0 truncate text-[0.6875rem] font-normal text-muted-foreground sm:inline">
+          {project.org}
+        </span>
+      ) : null}
+    </h3>
+    <p title={project.summary} class="truncate text-xs text-muted-foreground">
+      {project.summary}
+    </p>
+  </div>
+  <IconLinks links={project.links} name={project.name} class="shrink-0" />
+</div>

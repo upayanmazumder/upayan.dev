@@ -1,0 +1,50 @@
+---
+import type { FeaturedProject } from '@/data/types';
+import { responsiveImage } from '@/lib/images';
+import { formatPeriod } from '@/utils';
+
+import IconLinks from './IconLinks.astro';
+import TagChips from './TagChips.astro';
+
+interface Props {
+  project: FeaturedProject;
+}
+
+/* Featured project with a large screenshot; the title link covers the block and the icon links sit above it. */
+const { project } = Astro.props;
+---
+
+<li
+  data-hover-scope
+  class="group relative grid gap-6 border-b border-line py-8 first:pt-0 last:border-b-0 last:pb-0 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-center lg:gap-10"
+>
+  <img
+    {...responsiveImage(project.screenshot.src, 1440)}
+    sizes="(min-width: 1216px) 43rem, (min-width: 1024px) 60vw, 100vw"
+    alt={project.screenshot.alt}
+    width={1440}
+    height={900}
+    loading="lazy"
+    decoding="async"
+    class="aspect-[16/10] w-full rounded-xl border border-line bg-surface object-cover object-top transition-colors group-hover:border-line-strong motion-reduce:transition-none"
+  />
+  <div class="flex min-w-0 flex-col gap-3">
+    <p class="font-mono text-xs text-muted-foreground">
+      {[project.org, project.role, formatPeriod(project.period.start, project.period.end)]
+        .filter(Boolean)
+        .join(' · ')}
+    </p>
+    <h3 class="text-2xl font-semibold md:text-3xl">
+      <a
+        href={`/projects/${project.slug}`}
+        data-astro-prefetch
+        class="after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-tint"
+      >
+        {project.name}
+      </a>
+    </h3>
+    <p class="text-muted-foreground">{project.summary}</p>
+    <TagChips items={project.stack} size="xs" />
+    <IconLinks links={project.links} name={project.name} class="gap-1" />
+  </div>
+</li>

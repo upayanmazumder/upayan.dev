@@ -123,7 +123,7 @@ Blank lines between each group are auto-inserted — do not add them by hand.
 - `prettier-plugin-tailwindcss` auto-sorts utility classes on format. Never sort by hand.
 - Use `cn()` for conditional or merged class strings.
 - Use `cva()` for components with variant axes.
-- CSS variables for design tokens live in `src/app/globals.css` — do not inline raw colours.
+- CSS variables for design tokens live in `src/styles/globals.css` — do not inline raw colours.
 
 ### Components
 

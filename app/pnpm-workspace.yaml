@@ -13,6 +13,7 @@ overrides:
   'minimatch@>=7.0.0 <11.0.7': ^11.0.7
   'path-to-regexp@>=4.0.0 <6.3.0': ^6.3.0
   systeminformation: ^5.33.19
+  'svgo>css-select': ^7.0.0
   'semver@>=6.0.0 <6.3.2': ^6.3.2
   'semver@>=7.0.0 <7.8.6': ^7.8.6
   'tar@<8.0.2': ^8.0.2

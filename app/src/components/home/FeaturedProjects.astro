@@ -1,13 +1,13 @@
 ---
-import FeaturedRow from '@/components/projects/FeaturedRow.astro';
+import FeaturedShowcase from '@/components/projects/FeaturedShowcase.astro';
 import Section from '@/components/shell/Section.astro';
 import { featuredProjects } from '@/data/projects';
 ---
 
-<Section id="projects" title="Selected work" lead="Three projects I am most proud of.">
-  <ol>
+<Section id="projects" title="Selected work" lead="Three projects I am most proud of." stacked>
+  <ol class="grid gap-8 md:grid-cols-3 md:gap-6">
     {featuredProjects.map(project => (
-      <FeaturedRow project={project} />
+      <FeaturedShowcase project={project} />
     ))}
   </ol>
 </Section>

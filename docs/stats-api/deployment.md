@@ -44,4 +44,4 @@ kubeconform -strict -summary -ignore-missing-schemas /tmp/upayan-api.yaml
 Publish the workload source before merging the cluster Application change.
 The migration preserves resource names, the image digest, and persistent storage.
 
-The manifests run at least 3 API replicas (HPA range 3–5), use shared Valkey state and ForwardAuth admission, and stage the store, API, autoscaler, and ingress through ArgoCD sync waves. The website remains on Vercel at `https://upayan.dev` with `API_URL=https://api.upayan.dev`. Point the PC reporter at that same API URL. The retired `upayan-v5` namespace does not serve the API.
+The manifests run at least 1 API replica (HPA range 1–5), use shared Valkey state and ForwardAuth admission, and stage the store, API, autoscaler, and ingress through ArgoCD sync waves. The website remains on Vercel at `https://upayan.dev` with `API_URL=https://api.upayan.dev`. Point the PC reporter at that same API URL. The retired `upayan-v5` namespace does not serve the API.

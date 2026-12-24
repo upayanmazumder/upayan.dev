@@ -9,10 +9,11 @@ metadata:
   labels:
     app: upayan-api
 spec:
-  # Three pods on the one `vps` node preserve serving capacity during a pod outage or rolling update.
-  # This is NOT node HA. The HPA (hpa.yaml) owns the live count between 3 and 5; the Application ignores
-  # /spec/replicas so Argo CD and the HPA never fight. All shared state lives in `upayan-api-state`.
-  replicas: 3
+  # One pod by default, because memory requests on the one `vps` node are nearly full. A pod crash is a
+  # short outage. Rolling updates start the new pod first, so they need 128Mi of unreserved memory.
+  # The HPA (hpa.yaml) owns the live count between 1 and 5; the Application ignores /spec/replicas so
+  # Argo CD and the HPA never fight. All shared state lives in `upayan-api-state`.
+  replicas: 1
   revisionHistoryLimit: 3
   strategy:
     type: RollingUpdate

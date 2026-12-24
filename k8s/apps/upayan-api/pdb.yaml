@@ -6,12 +6,12 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "2"
 spec:
-  # This intentionally blocks a full drain of the only schedulable node after one eviction.
+  # This intentionally blocks a full drain of the only schedulable node.
   # Before planned node maintenance, set minAvailable: 0 through GitOps and wait for sync.
-  # Restore 2 through GitOps after uncordoning and recovering three ready API pods.
-  # Node maintenance is an outage; neither this budget nor three same-node pods provides node HA.
+  # Restore 1 through GitOps after uncordoning and recovering a ready API pod.
+  # Node maintenance is an outage; neither this budget nor extra same-node pods provide node HA.
   # Valkey has no PDB: its single-pod budget would block every node drain.
-  minAvailable: 2
+  minAvailable: 1
   selector:
     matchLabels:
       app: upayan-api

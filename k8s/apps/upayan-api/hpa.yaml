@@ -11,7 +11,7 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: upayan-api
-  minReplicas: 3
+  minReplicas: 1
   maxReplicas: 5
   metrics:
     - type: Resource
